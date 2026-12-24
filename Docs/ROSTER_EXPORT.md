@@ -17,14 +17,14 @@ Exports belong to one guild and cannot be imported into another guild.
 
 Send To accepts a character on your realm (`meemage`), a full name
 (`meemage-sargeras`), `group`, or `raid`. `group` uses your current party or raid;
-instance groups use the instance addon channel. Each eligible LootViewer recipient
+instance groups use the instance addon channel. Each eligible PopLoot recipient
 gets an Accept/Decline popup. No roster changes occur before acceptance and receipt
-of the complete, valid transfer. Recipients need this version of LootViewer.
+of the complete, valid transfer. Recipients need this version of PopLoot.
 Offers expire after 60 seconds; accepted transfers have up to 10 minutes to finish.
 The sender sees when the recipient displays the confirmation or is verifying
 permissions. Rejected offers and missing receipt acknowledgments include a status
 message, so an old addon version or missing guild data does not fail silently.
-The confirmation appears above the LootViewer window. If Blizzard cannot open
+The confirmation appears above the PopLoot window. If Blizzard cannot open
 another popup, the sender receives an explicit rejection asking for a retry.
 
 ## Python decoder

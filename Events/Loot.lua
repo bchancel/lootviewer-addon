@@ -2111,7 +2111,7 @@ end
 function LV.Loot:WipeActiveRaidLoot(silent)
     local session, record = LV.Raid:GetActiveSession()
     if not session or not record then
-        LV:Print("No active LootViewer raid.")
+        LV:Print("No active PopLoot raid.")
         return 0
     end
 
@@ -2328,7 +2328,7 @@ end
 function LV.Loot:RebuildActiveRaidFromLootWindow()
     local session, record = LV.Raid:GetActiveSession()
     if not session or not record then
-        LV:Print("No active LootViewer raid.")
+        LV:Print("No active PopLoot raid.")
         return 0
     end
 

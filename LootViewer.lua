@@ -1,7 +1,7 @@
 local addonName, LV = ...
 
 LV.name = addonName
-LV.version = "12.1.15"
+LV.version = "12.2.0"
 LV.frame = CreateFrame("Frame")
 LV.eventHandlers = {}
 LV.modules = {}
@@ -9,7 +9,7 @@ LV.modules = {}
 _G.LootViewer = LV
 
 function LV:Print(message)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff33aaffLootViewer|r " .. tostring(message or ""))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff33aaffPopLoot|r " .. tostring(message or ""))
 end
 
 function LV:RegisterEvent(eventName, handler)
@@ -92,23 +92,26 @@ end)
 
 function LV:PrintHelp()
     self:Print("Commands:")
-    self:Print("/lv - toggle LootViewer")
-    self:Print("/lv config - open the on-demand configuration panel")
-    self:Print("/lv start - start tracking the current raid")
-    self:Print("/lv stop - stop tracking the current raid")
-    self:Print("/lv extend [hours] - reactivate and extend the most recent raid")
-    self:Print("/lv standby - mark yourself as standby")
-    self:Print("/lv guild_set <guild> - use stored guild data for this session")
-    self:Print("/lv guild_set clear - return to the character's actual guild")
-    self:Print("/lv wipe_loot - wipe loot history for the active raid")
-    self:Print("/lv rebuild_loot - rebuild active raid loot from Blizzard /loot history")
-    self:Print("/lv debug_loot_window [search] - print Blizzard /loot roll fields")
-    self:Print("/lv sync_debug - show the current partner's guild rank lookup")
-    self:Print("/lv help - show this help")
+    self:Print("/pl - toggle PopLoot")
+    self:Print("/pl config - open the on-demand configuration panel")
+    self:Print("/pl start - start tracking the current raid")
+    self:Print("/pl stop - stop tracking the current raid")
+    self:Print("/pl extend [hours] - reactivate and extend the most recent raid")
+    self:Print("/pl standby - mark yourself as standby")
+    self:Print("/pl guild_set <guild> - use stored guild data for this session")
+    self:Print("/pl guild_set clear - return to the character's actual guild")
+    self:Print("/pl wipe_loot - wipe loot history for the active raid")
+    self:Print("/pl rebuild_loot - rebuild active raid loot from Blizzard /loot history")
+    self:Print("/pl debug_loot_window [search] - print Blizzard /loot roll fields")
+    self:Print("/pl sync_debug - show the current partner's guild rank lookup")
+    self:Print("/pl rebrand - show the name change notice again")
+    self:Print("/pl help - show this help")
 end
 
 SLASH_LOOTVIEWER1 = "/lv"
 SLASH_LOOTVIEWER2 = "/lootviewer"
+SLASH_LOOTVIEWER3 = "/pl"
+SLASH_LOOTVIEWER4 = "/poploot"
 SlashCmdList.LOOTVIEWER = function(input)
     input = strtrim(input or "")
     local command, rest = input:match("^(%S+)%s*(.*)$")
@@ -166,6 +169,11 @@ SlashCmdList.LOOTVIEWER = function(input)
 
     if command == "sync_debug" then
         LV.DataSync:PrintSyncDebug()
+        return
+    end
+
+    if command == "rebrand" then
+        LV.Rebrand:Show()
         return
     end
 

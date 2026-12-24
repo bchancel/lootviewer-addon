@@ -319,6 +319,7 @@ end
 function LV.Store:Initialize()
     if type(LootViewerDB) ~= "table" then
         LootViewerDB = {}
+        LV.freshInstall = true
     end
 
     LootViewerDB.v = LV.Constants.DB_VERSION

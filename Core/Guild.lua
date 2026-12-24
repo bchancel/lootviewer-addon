@@ -28,14 +28,20 @@ function LV.Guild:ParseAuthorityDirective(text)
     text = tostring(text or ""):gsub("\r\n", "\n"):gsub("\r", "\n")
     local matches = {}
     local directiveLines = 0
+    local linesByName = {}
     local maximumRank = self:RankMaximum()
 
     for line in (text .. "\n"):gmatch("(.-)\n") do
         line = LV.Util:Trim(line)
         local lowered = line:lower()
-        if lowered:match("^lootviewer%s+authority") then
+        -- Both names stay valid: versions before the PopLoot rename only read
+        -- the LootViewer line.
+        local name = lowered:match("^lootviewer%s+authority") and "lootviewer"
+            or lowered:match("^pop%s*loot%s+authority") and "poploot"
+        if name then
             directiveLines = directiveLines + 1
-            local value = lowered:match("^lootviewer%s+authority%s*:%s*(.-)%s*$")
+            linesByName[name] = (linesByName[name] or 0) + 1
+            local value = lowered:match("authority%s*:%s*(.-)%s*$")
             if value then
                 value = LV.Util:Trim(value):gsub("%s+", " "):gsub("%s*/%s*", "/")
                 local mode
@@ -76,6 +82,15 @@ function LV.Guild:ParseAuthorityDirective(text)
         return nil, "missing"
     end
     if directiveLines > 1 then
+        -- One line under each name is fine when both ask for the same thing.
+        local first, second = matches[1], matches[2]
+        if linesByName.lootviewer == 1 and linesByName.poploot == 1
+            and first and second
+            and first.mode == second.mode
+            and first.rankMin == second.rankMin
+            and first.rankMax == second.rankMax then
+            return first, "valid"
+        end
         return nil, "multiple"
     end
     if #matches ~= 1 then
@@ -775,7 +790,7 @@ function LV.Guild:SetRosterOverride(guildKey, fullName, tag, mainName)
 end
 
 LV:RegisterEvent("PLAYER_LOGIN", function()
-    -- Guild roster loading is left to Blizzard's guild UI. LootViewer only
+    -- Guild roster loading is left to Blizzard's guild UI. PopLoot only
     -- records raid members, whispers, and explicit overlay/manual actions.
 end)
 

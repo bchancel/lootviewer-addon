@@ -25,3 +25,4 @@ lua.execute((ROOT / "Docs" / "Tests" / "SecretGuild.lua").read_text(encoding="ut
 lua.execute((ROOT / "Docs" / "Tests" / "HistoryPerformance.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "RosterSync.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "RosterTransfer.lua").read_text(encoding="utf-8"))
+lua.execute((ROOT / "Docs" / "Tests" / "Season3Rebrand.lua").read_text(encoding="utf-8"))

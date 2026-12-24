@@ -70,7 +70,7 @@ eq(marked[1].source, "whisper", "Standby source")
 eq(#replies, 1, "Matching whisper receives one reply")
 eq(replies[1].target, "Player-OtherRealm", "Reply target")
 eq(replies[1].channel, "WHISPER", "Reply channel")
-eq(replies[1].message, "LootViewer marked you as standby for tonight.", "Confirmation text")
+eq(replies[1].message, "PopLoot marked you as standby for tonight.", "Confirmation text")
 
 cfg.whisper = ""
 ignored("", "Player-Realm", "Disabled keyword")

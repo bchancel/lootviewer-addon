@@ -63,6 +63,18 @@ eq(LV.Store:NameID("large", "Player5000-Realm"), 5000, "Reload rebuilds runtime 
 record = LV.Store:GuildRecord("large")
 print("PASS: large guild dictionaries stay fast through appends, deletions, replacements and reloads")
 
+local function players(count)
+    local rows = {}
+    for index = 1, count do rows[index] = index end
+    return rows
+end
+eq(LV.UI:RosterRoleSummary({ tank = players(2), healer = players(4), melee = players(5), ranged = players(8),
+    helper = players(4), unassigned = players(2) }),
+    "2 tanks, 4 healers, 5 melee, 8 ranged, 6 other", "Roster summary covers every player")
+eq(LV.UI:RosterRoleSummary({ tank = players(1), healer = players(1) }),
+    "1 tank, 1 healer, 0 melee, 0 ranged", "Roster summary handles single and empty roles")
+print("PASS: roster role summary counts every player")
+
 -- Run the actual history renderer with lightweight display objects.
 local frames = {}
 local function frame(parent)

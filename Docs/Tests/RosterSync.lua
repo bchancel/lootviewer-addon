@@ -157,7 +157,7 @@ eq(next(cr.o), nil, "Wrong guild made no changes")
 local oldManifest = "MV\tv=6\tg=test-guild\tcutoff=0"
 session = import(c, "Officer-Realm", oldManifest)
 eq(session.state, "ready", "Older peer raid comparison still works")
-assert(session.rosterStatus:find("update LootViewer", 1, true), "Older peer gets update guidance")
+assert(session.rosterStatus:find("update PopLoot", 1, true), "Older peer gets update guidance")
 local untrusted = newClient("Untrusted-Realm", 8)
 local untrustedManifest = untrusted.DataSync:ParseManifest(untrusted.DataSync:BuildManifest(guildKey))
 eq(untrustedManifest.roster.publisher, false, "Untrusted clients do not publish")

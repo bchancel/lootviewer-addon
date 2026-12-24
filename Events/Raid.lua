@@ -718,7 +718,7 @@ function LV.Raid:StartElectedScheduledRaid(context)
         end
         LV.UI:PromptRaidTeamSelection(teams, startTeam)
     else
-        LV:Print("Multiple raid teams are active. Open LootViewer and start the correct team.")
+        LV:Print("Multiple raid teams are active. Open PopLoot and start the correct team.")
     end
 end
 
@@ -908,7 +908,7 @@ function LV.Raid:StartSession(reason, teamID, options)
     local isPugTeam = LV.Store:IsGlobalPugTeam(teamID)
     local isAutoScheduled = type(options) == "table" and options.autoScheduled == true
     if not isPugTeam and not isAutoScheduled and not LV.Guild:CanModifySession() then
-        LV:Print("Your current LootViewer authority settings do not allow you to start a tracked raid.")
+        LV:Print("Your current PopLoot authority settings do not allow you to start a tracked raid.")
         return nil
     end
 
@@ -1163,7 +1163,7 @@ function LV.Raid:EndSession(reason)
     local guildInfo = LV.Guild:CurrentInfo()
     local session, record = self:GetActiveSession()
     if not session or not record then
-        LV:Print("No active LootViewer raid.")
+        LV:Print("No active PopLoot raid.")
         return
     end
 
@@ -1218,7 +1218,7 @@ function LV.Raid:ExtendMostRecentSession(hours)
     end
 
     if not LV.Guild:CanModifySession() then
-        LV:Print("Your current LootViewer authority settings do not allow you to extend a tracked raid.")
+        LV:Print("Your current PopLoot authority settings do not allow you to extend a tracked raid.")
         return nil
     end
 
@@ -1235,7 +1235,7 @@ function LV.Raid:ExtendMostRecentSession(hours)
     end
 
     if type(session) ~= "table" or not raidID then
-        LV:Print("No LootViewer raid found to extend.")
+        LV:Print("No PopLoot raid found to extend.")
         return nil
     end
 
@@ -1453,14 +1453,14 @@ end
 function LV.Raid:SetAttendance(fullName, status, source)
     local session, _, guildKey = self:GetActiveSession()
     if not session or not guildKey then
-        LV:Print("No active LootViewer raid.")
+        LV:Print("No active PopLoot raid.")
         return
     end
 
     local localPlayerID = guildKey and LV.Store:NameID(guildKey, LV.Util:PlayerFullName())
     local isAutoRecorder = session.autoScheduled and session.by == localPlayerID
     if source ~= "self" and source ~= "whisper" and not isAutoRecorder and not LV.Guild:CanModifySession() then
-        LV:Print("Your current LootViewer authority settings do not allow attendance changes.")
+        LV:Print("Your current PopLoot authority settings do not allow attendance changes.")
         return
     end
 
@@ -1617,11 +1617,11 @@ function LV.Raid:HandleWhisper(message, sender)
     end
 
     self:MarkPlayerBench(sender, "whisper")
-    SendChatMessage("LootViewer marked you as standby for tonight.", "WHISPER", nil, sender)
+    SendChatMessage("PopLoot marked you as standby for tonight.", "WHISPER", nil, sender)
 end
 
 StaticPopupDialogs[LV.Constants.TRACK_PROMPT] = {
-    text = "Track this as a LootViewer %s raid for %s?",
+    text = "Track this as a PopLoot %s raid for %s?",
     button1 = YES,
     button2 = NO,
     timeout = 30,

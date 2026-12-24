@@ -3,7 +3,9 @@ local _, LV = ...
 LV.Seasons = {}
 LV.modules.Seasons = LV.Seasons
 
-local definitions = {
+-- A season with minInterface switches on, as the current season, once the game
+-- client reaches that patch. Other seasons start by date.
+local allDefinitions = {
     {
         id = "midnight-1",
         label = "Midnight Season 1",
@@ -36,8 +38,30 @@ local definitions = {
             { name = "Temple of Sethraliss" },
         },
     },
+    {
+        id = "midnight-3",
+        label = "Midnight Season 3",
+        shortLabel = "Midnight S3",
+        minInterface = 120200,
+        raids = {
+            { name = "The Worldcore", instanceID = 3051 },
+            { name = "The Gearhold", instanceID = 3086 },
+        },
+        dungeons = {
+            { name = "Iron Docks" },
+            { name = "Magisters' Terrace" },
+            { name = "Maisara Caverns" },
+            { name = "Sanguine Depths" },
+            { name = "The Stonecore" },
+            { name = "The Underrot" },
+            { name = "Thraegar's Stand" },
+            { name = "Uldaman: Legacy of Tyr" },
+        },
+    },
 }
 
+local definitions = {}
+local patchSeasonID = nil
 local definitionsByID = {}
 local seasonsByInstanceID = {}
 local seasonsByInstanceName = {}
@@ -51,8 +75,19 @@ local function normalizeInstanceName(value)
     return value
 end
 
-for _, definition in ipairs(definitions) do
+local gameInterface = GetBuildInfo and tonumber((select(4, GetBuildInfo()))) or 0
+for _, definition in ipairs(allDefinitions) do
+    -- Every ID stays known so data synced from a newer client is kept.
     definitionsByID[definition.id] = definition
+    if gameInterface >= (definition.minInterface or 0) then
+        definitions[#definitions + 1] = definition
+        if definition.minInterface then
+            patchSeasonID = definition.id
+        end
+    end
+end
+
+for _, definition in ipairs(definitions) do
     for _, raid in ipairs(definition.raids or {}) do
         seasonsByInstanceID[tonumber(raid.instanceID) or 0] = definition.id
         seasonsByInstanceName[normalizeInstanceName(raid.name)] = definition.id
@@ -117,7 +152,7 @@ function LV.Seasons:SeasonIDForDateKey(key)
     key = tonumber(key) or 0
     local seasonID = nil
     for _, definition in ipairs(definitions) do
-        if key >= definition.startDate then
+        if definition.startDate and key >= definition.startDate then
             seasonID = definition.id
         else
             break
@@ -127,7 +162,7 @@ function LV.Seasons:SeasonIDForDateKey(key)
 end
 
 function LV.Seasons:CurrentSeasonID()
-    return self:SeasonIDForDateKey(currentDateKey()) or definitions[1].id
+    return patchSeasonID or self:SeasonIDForDateKey(currentDateKey()) or definitions[1].id
 end
 
 function LV.Seasons:SeasonIDForTimestamp(timestamp)

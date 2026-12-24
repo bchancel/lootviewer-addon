@@ -117,7 +117,7 @@ function LV.RosterTransfer:Decode(value)
     value = value:gsub("%s", "")
     if #value > MAX_BYTES then return nil, "Roster string is too large." end
     local encoded, expected = value:match("^LVR1:([A-Za-z0-9+/=]+):(%x%x%x%x%x%x%x%x)$")
-    if not encoded then return nil, "Expected a LootViewer LVR1 roster string." end
+    if not encoded then return nil, "Expected a PopLoot LVR1 roster string." end
     local raw = decode(encoded)
     if not raw or checksum(raw) ~= expected:lower() then return nil, "Roster string is damaged or incomplete." end
     local lines = split(raw, "\n")
@@ -229,7 +229,7 @@ function LV.RosterTransfer:Send(guildKey, teamID, target)
         self:FinishOffer(offer)
         if offer.accepted == 0 and not next(offer.verifying) then
             LV:Print(next(offer.responses) and "Roster offer expired without acceptance."
-                or "No roster offer receipt. Check the target name and that the recipient has the roster-transfer version of LootViewer loaded.")
+                or "No roster offer receipt. Check the target name and that the recipient has the roster-transfer version of PopLoot loaded.")
         end
     end)
     return true, "Offered " .. data.team .. " to " .. target .. ". Recipients have 60 seconds to accept."
@@ -337,7 +337,7 @@ function LV.RosterTransfer:HandleMessage(parts, sender, channel)
             LV:Print("Roster confirmation could not open. Close another dialog and ask " .. sender .. " to retry.")
             return
         end
-        -- /lv uses FULLSCREEN_DIALOG, above Blizzard's usual popup strata.
+        -- /pl uses FULLSCREEN_DIALOG, above Blizzard's usual popup strata.
         -- Restore the shared popup frame before it is reused by another dialog.
         popup._lvRosterStrata, popup._lvRosterLevel = popup:GetFrameStrata(), popup:GetFrameLevel()
         if not popup._lvRosterHideHook then
@@ -478,7 +478,7 @@ function LV.RosterTransfer:HandleMessage(parts, sender, channel)
 end
 
 StaticPopupDialogs[PROMPT] = {
-    text = "%s wants to send a LootViewer roster:\n%s",
+    text = "%s wants to send a PopLoot roster:\n%s",
     button1 = ACCEPT,
     button2 = "Decline",
     timeout = 60,

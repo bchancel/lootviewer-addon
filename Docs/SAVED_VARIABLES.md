@@ -20,7 +20,7 @@ non-Raid-Finder raid content outside all configured team schedule windows.
 ```lua
 {
   v = 2,
-  a = { dungeonLogging = false, autoPugRaids = false },
+  a = { dungeonLogging = false, autoPugRaids = false, rebrandNoticeSeen = true },
   c = {
     ui = {
       context = "raid:midnight-2",

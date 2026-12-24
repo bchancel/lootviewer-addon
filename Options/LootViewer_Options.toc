@@ -1,8 +1,8 @@
-## Interface: 120100, 120007
-## Title: LootViewer Options
-## Notes: On-demand configuration panel for LootViewer.
+## Interface: 120200, 120107, 120100, 120007
+## Title: PopLoot Options
+## Notes: On-demand configuration panel for PopLoot.
 ## Author: LootViewer
-## Version: 12.1.15
+## Version: 12.2.0
 ## Dependencies: LootViewer
 ## LoadOnDemand: 1
 

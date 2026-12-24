@@ -80,7 +80,7 @@ end
 function LV.RosterSync:ApplySyncSnapshot(guildKey, sender, snapshot)
     local counts = { teams = 0, links = 0, members = 0 }
     if not snapshot or snapshot.version ~= 1 then
-        return nil, "Partner must update LootViewer to sync roster changes."
+        return nil, "Partner must update PopLoot to sync roster changes."
     end
     -- Recheck authority once per complete transfer, before importing ranks.
     if not snapshot.publisher then

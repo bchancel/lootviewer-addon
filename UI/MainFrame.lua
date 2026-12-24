@@ -446,11 +446,11 @@ function LV.UI:Ensure()
     ringDisc(32, LV.Widgets.colors.accent, "BACKGROUND")
     ringDisc(28, LV.Widgets.colors.canvasAlt, "BORDER")
     local brandLetters = brandMark:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    brandLetters:SetText("LV")
+    brandLetters:SetText("PL")
     brandLetters:SetPoint("CENTER", 0, 0)
     brandLetters:SetTextColor(unpack(LV.Widgets.colors.accentBright))
 
-    local brandText = LV.Widgets:Text(nav, "LootViewer", "large")
+    local brandText = LV.Widgets:Text(nav, "PopLoot", "large")
     brandText:SetPoint("TOPLEFT", brandMark, "TOPRIGHT", 10, 1)
     brandText:SetTextColor(unpack(LV.Widgets.colors.text))
     local brandGuild = nav:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1020,7 +1020,7 @@ function LV.UI:ClearContent()
 end
 
 function LV.UI:SetPageHeader(title, hint, guildInfo)
-    self.pageTitle:SetText(title or "LootViewer")
+    self.pageTitle:SetText(title or "PopLoot")
     self.pageHint:SetText(hint or "")
     guildInfo = guildInfo or LV.Guild:CurrentInfo()
     if self.brandGuild then
@@ -1157,8 +1157,8 @@ end
 function LV.UI:CurrentGuildOrMessage()
     local guildInfo = LV.Guild:CurrentInfo()
     if not guildInfo then
-        self:SetPageHeader("LootViewer", "No guild data is currently selected.")
-        local text = LV.Widgets:Text(self.content, "LootViewer configuration is guild-scoped. Log into a guilded character to configure tracking.")
+        self:SetPageHeader("PopLoot", "No guild data is currently selected.")
+        local text = LV.Widgets:Text(self.content, "PopLoot configuration is guild-scoped. Log into a guilded character to configure tracking.")
         text:SetPoint("TOPLEFT", 24, -112)
         return nil
     end
@@ -1262,7 +1262,7 @@ function LV.UI:DeleteRaid(guildKey, raidID)
         return
     end
     if not self:CanModifyHistoricalRaid(raidID, raid) then
-        LV:Print("Your current LootViewer authority settings do not allow raid deletion.")
+        LV:Print("Your current PopLoot authority settings do not allow raid deletion.")
         return
     end
 
@@ -1495,7 +1495,7 @@ function LV.UI:SetHistoricalRaidAttendance(guildKey, raidID, fullName, status)
         return false
     end
     if not self:CanModifyHistoricalRaid(raidID, raid) then
-        LV:Print("Your current LootViewer authority settings do not allow attendance changes.")
+        LV:Print("Your current PopLoot authority settings do not allow attendance changes.")
         return false
     end
 
@@ -1560,7 +1560,7 @@ function LV.UI:RemoveHistoricalRaidAttendance(guildKey, raidID, nameID, status)
         return false
     end
     if not self:CanModifyHistoricalRaid(raidID, raid) then
-        LV:Print("Your current LootViewer authority settings do not allow attendance changes.")
+        LV:Print("Your current PopLoot authority settings do not allow attendance changes.")
         return false
     end
 
@@ -1597,7 +1597,7 @@ function LV.UI:MoveHistoricalRaidToTeam(guildKey, raidID, teamID)
         return false
     end
     if not self:CanModifyHistoricalRaid(raidID, raid) then
-        LV:Print("Your current LootViewer authority settings do not allow raid-team changes.")
+        LV:Print("Your current PopLoot authority settings do not allow raid-team changes.")
         return false
     end
     if tostring(raid.team or "main") == tostring(team.id) then
@@ -2204,7 +2204,7 @@ function LV.UI:ShowRosterStringDialog(guildKey, teamID, exporting)
     local dialog = layer.dialog
     dialog.title:SetText(exporting and ("Export Roster: " .. data.team) or "Import Roster")
     dialog.hint:SetText(exporting and "Press Ctrl+C to copy this team's roster string."
-        or "Paste a LootViewer roster string. You will confirm the team and player count before importing.")
+        or "Paste a PopLoot roster string. You will confirm the team and player count before importing.")
     dialog.accept:SetShown(not exporting)
     dialog.cancel.text:SetText(exporting and "Close" or "Cancel")
     dialog.edit:SetText(value or "")
@@ -2212,6 +2212,21 @@ function LV.UI:ShowRosterStringDialog(guildKey, teamID, exporting)
     layer:Raise()
     dialog.edit:SetFocus()
     dialog.edit:HighlightText()
+end
+
+-- "2 tanks, 4 healers, 5 melee, 8 ranged, 6 other". Other covers helpers and
+-- players without a role, so the numbers always add up to the player total.
+function LV.UI:RosterRoleSummary(grouped)
+    local function count(role)
+        return #(grouped[role] or {})
+    end
+    local tanks, healers = count("tank"), count("healer")
+    local other = count("helper") + count("unassigned")
+    return tanks .. (tanks == 1 and " tank, " or " tanks, ")
+        .. healers .. (healers == 1 and " healer, " or " healers, ")
+        .. count("melee") .. " melee, "
+        .. count("ranged") .. " ranged"
+        .. (other > 0 and (", " .. other .. " other") or "")
 end
 
 function LV.UI:RenderTeamRoster()
@@ -2246,9 +2261,6 @@ function LV.UI:RenderTeamRoster()
         end
     end
     local roster = LV.Store:TeamRoster(guildInfo.key, team.id) or {}
-    self:SetPageHeader("Roster", canManageRoster and pageDefinitions.roster.hint
-        or "Read-only raid-team roster. Self-service availability controls will be added here later.", guildInfo)
-
     local colors = LV.Widgets.colors
     local inspectorWidth = 300
     local contentWidth = math.max(820, tonumber(self.content:GetWidth()) or 820)
@@ -2276,10 +2288,10 @@ function LV.UI:RenderTeamRoster()
             }
         end
     end
+    self:SetPageHeader("Roster", self:RosterRoleSummary(grouped)
+        .. (canManageRoster and "" or " (read-only)"), guildInfo)
     self:SetHeaderStats({
-        { tostring(playerCount), "Players" },
-        { tostring(#grouped.tank) .. " · " .. tostring(#grouped.healer) .. " · "
-            .. tostring(#grouped.melee) .. " · " .. tostring(#grouped.ranged), "T · H · M · R", true },
+        { tostring(playerCount), playerCount == 1 and "Player" or "Players" },
     })
 
     -- Team tabs, with the add/find box at the right end of the row.
@@ -3155,7 +3167,7 @@ function LV.UI:RenderAttendanceHistory(parent, guildKey, record)
         local rowID = row.id
         local function editRaid()
             if not self:CanModifyHistoricalRaid(rowID, raid) then
-                LV:Print("Your current LootViewer authority settings do not allow attendance changes.")
+                LV:Print("Your current PopLoot authority settings do not allow attendance changes.")
                 return
             end
             self.attendanceSelectedRaid = rowID
@@ -4647,7 +4659,7 @@ function LV.UI:CreateLootMethodDisplay(parent, guildKey, row, x, y, width, justi
         GameTooltip:SetOwner(host, "ANCHOR_RIGHT")
         if self:LootBreakdownCount(row) > 0 then
             local color = LV.Widgets.colors.yellow
-            GameTooltip:SetText("LootViewer Rolls", color[1], color[2], color[3])
+            GameTooltip:SetText("PopLoot Rolls", color[1], color[2], color[3])
             self:AddLootBreakdownTooltip(guildKey, row, false)
         elseif row and row.src == "bonus" then
             GameTooltip:SetText("Bonus Roll")
@@ -5045,7 +5057,7 @@ function LV.UI:ConfirmLootExclusion(guildKey, row)
     end
     self:ShowConfirmationDialog({
         title = "Exclude " .. itemName .. "?",
-        message = "All recorded copies will be removed and future copies will be ignored. You will not be prompted again for exclusions until the LootViewer window is closed or the UI is reloaded.",
+        message = "All recorded copies will be removed and future copies will be ignored. You will not be prompted again for exclusions until the PopLoot window is closed or the UI is reloaded.",
         acceptText = "Exclude Item",
         onAccept = function()
             if LV.Loot:ExcludeLootItem(guildKey, row, itemName) then
@@ -5245,7 +5257,7 @@ function LV.UI:AddLootBreakdownTooltip(guildKey, row, includeHeader)
 
     if includeHeader ~= false then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("LootViewer Rolls", unpack(LV.Widgets.colors.yellow))
+        GameTooltip:AddLine("PopLoot Rolls", unpack(LV.Widgets.colors.yellow))
     end
 
     local function entryName(entry)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 12.2.0 - 2026-12-24
+
+1. LootViewer is becoming PopLoot, officially when patch 12.2.0 launches.
+2. Added shortcuts `/pl` and `/poploot`.
+3. Added PopLoot Authority with same functionality as LootViewer Authority.
+4. Added midnight season 3 information.
+5. Fixed a Lua error when opening Configuration in guilds that set authority in Guild Information.
+6. Updated for patch 12.2.0.
+
 ## 12.1.15 - 2026-11-23
 
 1. The LootViewer window has a new look: calm dark colours, one teal accent, simple line icons, pill switches, and key numbers at the top of each page.

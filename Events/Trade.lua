@@ -194,7 +194,7 @@ function LV.Trade:RecordActiveTrade()
     local target = LV.Loot:NormalizePlayerName(trade.target)
     local player = LV.Util:PlayerFullName()
     if LV.Util:IsBlank(trade.target) or target == player then
-        LV:Print("Trade completed, but LootViewer could not identify the trade target.")
+        LV:Print("Trade completed, but PopLoot could not identify the trade target.")
         return
     end
 
@@ -365,7 +365,7 @@ function LV.Trade:RecordManualTrade(guildKey, lootRow, recipientID)
     end
     sourceLoot = sourceLoot or lootEventByID(record, lootRow.id)
     if not sourceLoot then
-        LV:Print("LootViewer could not find that loot event.")
+        LV:Print("PopLoot could not find that loot event.")
         return nil
     end
     ensureUniqueLootEventID(record, sourceLoot)
@@ -399,7 +399,7 @@ function LV.Trade:RecordManualTrade(guildKey, lootRow, recipientID)
         sourceLoot
     )
     if not recorded then
-        LV:Print("LootViewer could not record that historical trade.")
+        LV:Print("PopLoot could not record that historical trade.")
     end
     return recorded
 end

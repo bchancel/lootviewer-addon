@@ -1,8 +1,10 @@
-# LootViewer
+# PopLoot (formerly LootViewer)
 
-LootViewer is a World of Warcraft Retail addon for guild-scoped raid attendance, loot, and trade tracking plus account-wide local dungeon loot history. It records compact, merge-friendly raid SavedVariables that can be uploaded to the companion LootViewer web application; dungeon records are never synced.
+PopLoot is a World of Warcraft Retail addon for guild-scoped raid attendance, loot, and trade tracking plus account-wide local dungeon loot history. It records compact, merge-friendly raid SavedVariables that can be uploaded to the companion LootViewer web application; dungeon records are never synced.
 
-Retail targets: WoW `12.1.0` and `12.0.7` / interfaces `120100, 120007`.
+Retail targets: WoW `12.2.0`, `12.1.7`, `12.1.0`, and `12.0.7` / interfaces `120200, 120107, 120100, 120007`.
+
+Only player-facing text uses the PopLoot name. Folders, the TOC filename, `LootViewerDB`, the addon message prefix, and the CurseForge project keep the LootViewer name so updates, saved data, and sync continue to work.
 
 ## Features
 
@@ -15,7 +17,7 @@ Retail targets: WoW `12.1.0` and `12.0.7` / interfaces `120100, 120007`.
 - Includes a reserved account-wide Pugs team in every raid-team selector; it has a fixed `#C5C6C7` color, no schedule or configuration, and never syncs.
 - Allows any player to start Pugs tracking regardless of guild authority, with an optional account-wide auto-start for current-tier pug raids outside configured raid hours.
 - Gives each guild raid night a deterministic sync identity, migrates legacy raid keys once, and merges missing attendance, boss kills, loot, and trades at the record level.
-- Allows guild officers to publish a `LootViewer Authority:` directive in Guild Information that locks the effective Lead/Assist, Raid Lead, Anyone, or Trusted rank policy without replacing members' local fallback settings.
+- Allows guild officers to publish a `PopLoot Authority:` or `LootViewer Authority:` directive in Guild Information that locks the effective Lead/Assist, Raid Lead, Anyone, or Trusted rank policy without replacing members' local fallback settings.
 - Filters Raid History and raid-linked Loot History data by raid tag.
 - Provides a Loot History minimum-difficulty slider from LFR through Mythic, with gray LFR and stacked Normal, Heroic, and Mythic distribution segments.
 - Anchors scheduled-raid lateness to the configured team-time-zone start plus the grace period, even when tracking starts early.
@@ -24,9 +26,9 @@ Retail targets: WoW `12.1.0` and `12.0.7` / interfaces `120100, 120007`.
 - Keeps 1-6 month attendance ranges inside the current season instead of carrying prior-season raids across a tier boundary.
 - Limits scheduled prompts to qualifying guild groups inside raids from the tier selected by the global context selector.
 - Stores compact, guild-scoped history across characters on the same account.
-- Provides `/lv` configuration, attendance, and history views.
+- Provides `/pl` configuration, attendance, and history views.
 - Adds season-owned tier-token catalogs and a Tier history grouped by token type, slot, and raid difficulty; seasons without a catalog report that no tier tokens are defined.
-- Supports a session-only `/lv guild_set <guild>` override for viewing stored guild data from unguilded alts.
+- Supports a session-only `/pl guild_set <guild>` override for viewing stored guild data from unguilded alts.
 - Compares compact raid manifests between guild members, then reliably transfers only the missing raids each player selects.
 - Optionally records Midnight Season 2 Mythic+ end-of-run gear, Mythic 0 boss gear, and bonus-roll loot with the active loot specialization.
 - Shows raid and dungeon loot distribution as clickable Normal/Heroic/Mythic or Champion/Hero/Myth stacked meters using the final owner after trades.
@@ -47,19 +49,19 @@ Retail targets: WoW `12.1.0` and `12.0.7` / interfaces `120100, 120007`.
 Guild officers can place exactly one of these standalone lines anywhere in the Guild Information text box:
 
 ```text
-LootViewer Authority: Lead / Assist
-LootViewer Authority: Raid Lead
-LootViewer Authority: Anyone
-LootViewer Authority: Trusted 0-3
+PopLoot Authority: Lead / Assist
+PopLoot Authority: Raid Lead
+PopLoot Authority: Anyone
+PopLoot Authority: Trusted 0-3
 ```
 
-Matching is case-insensitive and permits extra whitespace. A valid directive locks the effective Authority setting for members of that guild; the Trusted form also locks the guild-rank range. LootViewer retains each member's saved local values and restores them when the directive is removed. Missing, malformed, or duplicate directives leave local settings active, with malformed and duplicate entries identified in Configuration.
+`LootViewer Authority:` also works and is the only form read by versions before 12.2.0. A guild may use one line of each name when both set the same policy. Matching is case-insensitive and permits extra whitespace. A valid directive locks the effective Authority setting for members of that guild; the Trusted form also locks the guild-rank range. PopLoot retains each member's saved local values and restores them when the directive is removed. Missing, malformed, or duplicate directives leave local settings active, with malformed and duplicate entries identified in Configuration.
 
 ## Repository layout
 
 - `Core/`: storage, guild identity, communication, and data synchronization.
 - `Events/`: raid, loot, and trade collection.
-- `UI/`: the `/lv` interface and guild attendance overlay.
+- `UI/`: the `/pl` interface and guild attendance overlay.
 - `Options/`: source for the `LootViewer_Options` load-on-demand companion addon.
 - `Docs/SAVED_VARIABLES.md`: compact data format documentation.
 - `LootViewer.toc`: Retail addon manifest and release version.

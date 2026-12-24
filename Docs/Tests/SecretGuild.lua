@@ -40,6 +40,20 @@ for _, text in ipairs({ "LootViewer Authority: Anyone", "\r\n LootViewer Authori
     directive, status = LV.Guild:ParseAuthorityDirective(text)
     eq(status, "valid", "Readable directive parses normally")
 end
+for text, expected in pairs({
+    ["PopLoot Authority: Raid Lead"] = "valid",
+    ["pop loot authority : raid lead"] = "valid",
+    ["LootViewer Authority: Raid Lead\nPopLoot Authority: Raid Lead"] = "valid",
+    ["LootViewer Authority: Raid Lead\nPopLoot Authority: Anyone"] = "multiple",
+    ["LootViewer Authority: Trusted 0-3\nPopLoot Authority: Trusted 0-4"] = "multiple",
+    ["LootViewer Authority: Raid Lead\nPopLoot Authority: nonsense"] = "multiple",
+    ["PopLoot Authority: Raid Lead\nPopLoot Authority: Raid Lead"] = "multiple",
+    ["PopLoot Authority: nonsense"] = "invalid",
+}) do
+    directive, status = LV.Guild:ParseAuthorityDirective(text)
+    eq(status, expected, text)
+    if expected == "valid" then eq(directive.mode, "lead", text) end
+end
 clubInfo = { description = "LootViewer Authority: Trusted 0-4" }
 directive, status = LV.Guild:ScanAuthorityDirective()
 eq(directive.mode, "trusted", "Initial readable guild setting")

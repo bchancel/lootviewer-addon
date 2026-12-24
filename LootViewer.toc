@@ -1,8 +1,8 @@
-## Interface: 120100, 120007
-## Title: LootViewer
-## Notes: Guild-scoped raid attendance, loot, and trade tracking for LootViewer.
+## Interface: 120200, 120107, 120100, 120007
+## Title: PopLoot (Formerly LootViewer)
+## Notes: Guild-scoped raid attendance, loot, and trade tracking.
 ## Author: LootViewer
-## Version: 12.1.15
+## Version: 12.2.0
 ## X-Curse-Project-ID: 1635786
 ## SavedVariables: LootViewerDB
 
@@ -13,6 +13,7 @@ Core/Seasons.lua
 Core/Tier.lua
 Core/Store.lua
 Core/OptionsLoader.lua
+Core/Rebrand.lua
 Core/Guild.lua
 Core/Comms.lua
 Core/RosterSync.lua

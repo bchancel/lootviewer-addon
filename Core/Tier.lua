@@ -58,10 +58,52 @@ local tokens = {
     { itemID = 270925, name = "Venomforged Remnant", type = "plate", slot = "Shoulders" },
 }
 
+-- Patch 12.2.0, The Worldcore. These also share one base item ID per token
+-- across Raid Finder, Normal, Heroic, and Mythic.
+local season3TokenTypes = {
+    { id = "curio", label = "Unclassified Curio", family = "Class Unknown" },
+    { id = "cloth", label = "Cloth", family = "Orderwoven" },
+    { id = "leather", label = "Leather", family = "Ordercured" },
+    { id = "mail", label = "Mail", family = "Ordercast" },
+    { id = "plate", label = "Plate", family = "Orderforged" },
+}
+
+local season3Tokens = {
+    { itemID = 281870, name = "Aberrant Titan Curio", type = "curio", slot = "Any" },
+
+    { itemID = 281875, name = "Orderwoven Matrix", type = "cloth", slot = "Head" },
+    { itemID = 281887, name = "Orderwoven Schematic", type = "cloth", slot = "Chest" },
+    { itemID = 281871, name = "Orderwoven Framework", type = "cloth", slot = "Hands" },
+    { itemID = 281879, name = "Orderwoven Configuration", type = "cloth", slot = "Legs" },
+    { itemID = 281883, name = "Orderwoven Blueprint", type = "cloth", slot = "Shoulders" },
+
+    { itemID = 281876, name = "Ordercured Matrix", type = "leather", slot = "Head" },
+    { itemID = 281888, name = "Ordercured Schematic", type = "leather", slot = "Chest" },
+    { itemID = 281872, name = "Ordercured Framework", type = "leather", slot = "Hands" },
+    { itemID = 281880, name = "Ordercured Configuration", type = "leather", slot = "Legs" },
+    { itemID = 281884, name = "Ordercured Blueprint", type = "leather", slot = "Shoulders" },
+
+    { itemID = 281877, name = "Ordercast Matrix", type = "mail", slot = "Head" },
+    { itemID = 281889, name = "Ordercast Schematic", type = "mail", slot = "Chest" },
+    { itemID = 281873, name = "Ordercast Framework", type = "mail", slot = "Hands" },
+    { itemID = 281881, name = "Ordercast Configuration", type = "mail", slot = "Legs" },
+    { itemID = 281885, name = "Ordercast Blueprint", type = "mail", slot = "Shoulders" },
+
+    { itemID = 281878, name = "Orderforged Matrix", type = "plate", slot = "Head" },
+    { itemID = 281890, name = "Orderforged Schematic", type = "plate", slot = "Chest" },
+    { itemID = 281874, name = "Orderforged Framework", type = "plate", slot = "Hands" },
+    { itemID = 281882, name = "Orderforged Configuration", type = "plate", slot = "Legs" },
+    { itemID = 281886, name = "Orderforged Blueprint", type = "plate", slot = "Shoulders" },
+}
+
 local seasonCatalogs = {
     [seasonID] = {
         types = tokenTypes,
         tokens = tokens,
+    },
+    ["midnight-3"] = {
+        types = season3TokenTypes,
+        tokens = season3Tokens,
     },
 }
 

@@ -9,10 +9,10 @@ if (-not (Test-Path -LiteralPath $tocPath -PathType Leaf)) {
 }
 
 $tocText = Get-Content -LiteralPath $tocPath -Raw
-if ($tocText -notmatch '(?m)^## Interface:\s*120100,\s*120007\s*$') {
-    throw "LootViewer.toc is not targeting Retail interfaces 120100 and 120007."
+if ($tocText -notmatch '(?m)^## Interface:\s*120200,\s*120107,\s*120100,\s*120007\s*$') {
+    throw "LootViewer.toc is not targeting Retail interfaces 120200, 120107, 120100, and 120007."
 }
-if ($tocText -notmatch '(?m)^## Title:\s*LootViewer\s*$') {
+if ($tocText -notmatch '(?m)^## Title:\s*PopLoot \(Formerly LootViewer\)\s*$') {
     throw "LootViewer.toc has an unexpected title."
 }
 if ($tocText -notmatch '(?m)^## Version:\s*(\d+\.\d+\.\d+(?:-\d+)?)\s*$') {
@@ -46,6 +46,7 @@ $expectedTocEntries = @(
     "Core/Tier.lua"
     "Core/Store.lua"
     "Core/OptionsLoader.lua"
+    "Core/Rebrand.lua"
     "Core/Guild.lua"
     "Core/Comms.lua"
     "Core/RosterSync.lua"
@@ -104,7 +105,7 @@ if ($unreferencedLua.Count -gt 0) {
 
 $optionsTocText = Get-Content -LiteralPath $optionsTocPath -Raw
 foreach ($pattern in @(
-    '(?m)^## Interface:\s*120100,\s*120007\s*$',
+    '(?m)^## Interface:\s*120200,\s*120107,\s*120100,\s*120007\s*$',
     '(?m)^## Dependencies:\s*LootViewer\s*$',
     '(?m)^## LoadOnDemand:\s*1\s*$'
 )) {
@@ -181,6 +182,12 @@ if ($releaseWorkflowText -notmatch 'BigWigsMods/packager@v2' -or
     throw "GitHub release workflow is not configured for tagged Retail CurseForge releases."
 }
 
+foreach ($slashCommand in @('/lv', '/lootviewer', '/pl', '/poploot')) {
+    if ($runtimeText -notmatch "(?m)^SLASH_LOOTVIEWER\d = `"$slashCommand`"\s*$") {
+        throw "LootViewer.lua is missing the $slashCommand command."
+    }
+}
+
 $storeText = Get-Content -LiteralPath (Join-Path $root "Core\Store.lua") -Raw
 $constantsText = Get-Content -LiteralPath (Join-Path $root "Core\Constants.lua") -Raw
 $utilText = Get-Content -LiteralPath (Join-Path $root "Core\Util.lua") -Raw
@@ -217,15 +224,18 @@ foreach ($seasonToken in @(
     'The Venomous Abyss', 'The Tidebound Grotto',
     'Altar of Fangs', 'Den of Nalorakk', 'Murder Row', 'The Blinding Vale',
     'Voidscar Arena', "Kings' Rest", 'Ruby Life Pools', 'Temple of Sethraliss',
-    '1592', '2912', '2913', '2939', '2987', '3004'
+    '1592', '2912', '2913', '2939', '2987', '3004',
+    'midnight-3', 'The Worldcore', 'The Gearhold', '3051', '3086', 'minInterface = 120200',
+    "Thraegar's Stand", "Magisters' Terrace", 'Maisara Caverns', 'The Underrot',
+    'Iron Docks', 'Sanguine Depths', 'The Stonecore', 'Uldaman: Legacy of Tyr'
 )) {
     if ($seasonText -notmatch [regex]::Escape($seasonToken)) {
         throw "Core/Seasons.lua is missing expected tier data: $seasonToken"
     }
 }
-foreach ($tierItemID in 270909..270929) {
+foreach ($tierItemID in @(270909..270929) + @(281870..281890)) {
     if ($tierText -notmatch "itemID\s*=\s*$tierItemID") {
-        throw "Core/Tier.lua is missing Midnight Season 2 tier item ID: $tierItemID"
+        throw "Core/Tier.lua is missing Midnight tier item ID: $tierItemID"
     }
 }
 if ($tierText -notmatch 'seasonCatalogs' -or $tierText -notmatch 'HasDefinitions') {
@@ -240,6 +250,7 @@ if ($tierText -notmatch 'function LV\.Tier:GroupTypeForRow' -or
 }
 foreach ($tierToken in @(
     'Slumbering Coil Curio', 'Venomwoven', 'Venomcured', 'Venomcast', 'Venomforged',
+    'Aberrant Titan Curio', 'Orderwoven', 'Ordercured', 'Ordercast', 'Orderforged',
     'Head', 'Chest', 'Hands', 'Legs', 'Shoulders'
 )) {
     if ($tierText -notmatch [regex]::Escape($tierToken)) {
@@ -401,6 +412,7 @@ if ($guildText -notmatch 'ParseAuthorityDirective' -or
     $guildText -match 'GetGuildInfoText' -or
     $guildText -notmatch 'EffectiveAuthority' -or
     $guildText -notmatch 'lootviewer%s\+authority' -or
+    $guildText -notmatch 'pop%s\*loot%s\+authority' -or
     $optionsText -notmatch 'SET BY GUILD INFORMATION' -or
     $optionsText -notmatch 'MULTIPLE DIRECTIVES FOUND' -or
     $optionsText -notmatch "Using this character's saved setting" -or

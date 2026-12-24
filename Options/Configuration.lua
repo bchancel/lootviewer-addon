@@ -372,7 +372,7 @@ local function createRankRange(parent, cfg, width, locked)
         range:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Set by Guild Information")
-            GameTooltip:AddLine("The trusted rank range is controlled by the LootViewer Authority directive.", 0.8, 0.8, 0.8, true)
+            GameTooltip:AddLine("The trusted rank range is controlled by the PopLoot Authority directive.", 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
         range:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -599,7 +599,7 @@ function UI:RenderGeneralOptions(guildInfo)
                     statusColor = LV.Widgets.colors.navigation
                     dropdown:Disable()
                     dropdown:SetAlpha(0.55)
-                    dropdown.arrow:SetTextColor(unpack(LV.Widgets.colors.textMuted))
+                    dropdown.arrow:SetColor(LV.Widgets.colors.textMuted)
                 elseif authorityStatus == "multiple" then
                     statusText = "MULTIPLE DIRECTIVES FOUND"
                     statusColor = LV.Widgets.colors.dangerBorder
@@ -614,10 +614,11 @@ function UI:RenderGeneralOptions(guildInfo)
                         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                         GameTooltip:SetText("Guild Information Authority")
                         GameTooltip:AddLine("Using this character's saved setting. Guild officers can lock authority by adding exactly one standalone line to Guild Information:", 0.8, 0.8, 0.8, true)
-                        GameTooltip:AddLine("LootViewer Authority: Lead / Assist", 0.34, 0.86, 0.56, true)
-                        GameTooltip:AddLine("LootViewer Authority: Raid Lead", 0.34, 0.86, 0.56, true)
-                        GameTooltip:AddLine("LootViewer Authority: Anyone", 0.34, 0.86, 0.56, true)
-                        GameTooltip:AddLine("LootViewer Authority: Trusted 0-3", 0.34, 0.86, 0.56, true)
+                        GameTooltip:AddLine("PopLoot Authority: Lead / Assist", 0.34, 0.86, 0.56, true)
+                        GameTooltip:AddLine("PopLoot Authority: Raid Lead", 0.34, 0.86, 0.56, true)
+                        GameTooltip:AddLine("PopLoot Authority: Anyone", 0.34, 0.86, 0.56, true)
+                        GameTooltip:AddLine("PopLoot Authority: Trusted 0-3", 0.34, 0.86, 0.56, true)
+                        GameTooltip:AddLine("\"LootViewer Authority:\" also works, and is the only form read by members who have not updated yet.", 0.6, 0.7, 0.8, true)
                         GameTooltip:Show()
                     end)
                     info:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -638,7 +639,7 @@ function UI:RenderGeneralOptions(guildInfo)
                             GameTooltip:AddLine("Remove the directive to restore this character's saved setting.", 0.6, 0.7, 0.8, true)
                         else
                             GameTooltip:SetText("Guild Information directive ignored")
-                            GameTooltip:AddLine("Use exactly one standalone line such as: LootViewer Authority: Trusted 0-3", 0.8, 0.8, 0.8, true)
+                            GameTooltip:AddLine("Use exactly one standalone line such as: PopLoot Authority: Trusted 0-3. If you also keep a LootViewer Authority line, both must match.", 0.8, 0.8, 0.8, true)
                         end
                         GameTooltip:Show()
                     end)
@@ -725,7 +726,7 @@ function UI:RenderGeneralOptions(guildInfo)
                         description = "raid, loot, and trade history older than " .. tostring(days) .. (days == 1 and " day" or " days")
                     end
                     self:ShowConfirmationDialog({
-                        title = "Prune LootViewer Records",
+                        title = "Prune PopLoot Records",
                         message = "Permanently delete " .. description .. " for " .. tostring(guildInfo.name) .. "? This cannot be undone.",
                         acceptText = "Prune",
                         onAccept = function()

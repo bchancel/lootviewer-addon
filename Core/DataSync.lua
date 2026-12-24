@@ -1183,7 +1183,7 @@ end
 function LV.DataSync:StartSync(target)
     local guildInfo = LV.Guild:CurrentInfo()
     if not guildInfo then
-        LV:Print("Log into a guilded character before syncing LootViewer data.")
+        LV:Print("Log into a guilded character before syncing PopLoot data.")
         return
     end
 
@@ -1240,7 +1240,7 @@ function LV.DataSync:HandleInvite(parts, sender)
     end
 
     if currentKey ~= guildKey then
-        LV:Print("LootViewer sync invite from " .. tostring(sender or "unknown") .. " is for another guild.")
+        LV:Print("PopLoot sync invite from " .. tostring(sender or "unknown") .. " is for another guild.")
         return
     end
 
@@ -1601,7 +1601,7 @@ function LV.DataSync:ApplyRosterManifest(session, snapshot, sender, canWait)
     self:CancelRosterWait(session)
     session.rosterStatus = status
     if reasonCode == "rankUnavailable" then
-        session.rosterStatus = "Guild rank unavailable; /lv sync_debug for details."
+        session.rosterStatus = "Guild rank unavailable; /pl sync_debug for details."
     end
     if counts then
         session.rosterImported = session.rosterImported or { teams = 0, links = 0, members = 0 }
@@ -2866,7 +2866,7 @@ function LV.DataSync:HandleMessage(parts, sender)
                 if outbound.remoteProtocolVersion < SYNC_PROTOCOL_VERSION then
                     outbound.state = "incompatible"
                     outbound.status = tostring(sender or outbound.target)
-                        .. " must update LootViewer before selective sync can start."
+                        .. " must update PopLoot before selective sync can start."
                     LV:Print(outbound.status)
                     self:SendCompletion(sender, outbound, {})
                     self:RefreshUI()
@@ -3263,7 +3263,7 @@ LV:RegisterEvent("CLUB_MEMBER_UPDATED", syncClubUpdated)
 LV:RegisterEvent("CLUB_MEMBER_REMOVED", syncClubUpdated)
 
 StaticPopupDialogs[LV.Constants.SYNC_INVITE_PROMPT] = {
-    text = "%s wants to sync LootViewer data for %s.\nAutomatically receive roster, main/alt, and rank updates from authorized publishers, then choose which missing raids to import?",
+    text = "%s wants to sync PopLoot data for %s.\nAutomatically receive roster, main/alt, and rank updates from authorized publishers, then choose which missing raids to import?",
     button1 = ACCEPT,
     button2 = "Decline",
     timeout = 0,

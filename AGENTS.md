@@ -10,6 +10,13 @@
 - The `/lv` UI lives in `UI/MainFrame.lua`; guild drilldown attendance controls live in `UI/GuildOverlay.lua`.
 - Do not rescan full guild rosters automatically. Use online, selected, or manual data to avoid client freezes.
 
+## PopLoot name
+
+- Players see PopLoot. Everything code relies on stays LootViewer: folders, TOC filenames, `LootViewerDB`, the `LootViewer` message prefix, frame names, `LVR1` strings, `/lv`, and the CurseForge project.
+- `LootViewer Authority:` and `PopLoot Authority:` must both keep working in Guild Information.
+- `Core/Rebrand.lua` shows one popup per account; `/pl rebrand` shows it again.
+- When patch 12.2.0 launches, change the TOC title from `PopLoot (Formerly LootViewer)` to `PopLoot` in the TOC and `verify.ps1`.
+
 ## Release checks
 
 - Keep `LootViewer.toc` interface and version metadata aligned with the supported Retail client.
