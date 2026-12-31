@@ -9,8 +9,8 @@ end
 env.time, env.date = function() return 1000 end, os.date
 local LV = { modules = {}, RegisterEvent = function() end, RegisterOptionalEvent = function() end,
     Print = function() end }
-for _, path in ipairs({ "Core/Constants.lua", "Core/Util.lua", "Core/Store.lua", "Events/Loot.lua", "UI/MainFrame.lua" }) do
-    setfenv(assert(loadfile(path)), env)("LootViewer", LV)
+for _, path in ipairs({ "Core/Constants.lua", "Core/Util.lua", "Core/Migration.lua", "Core/Store.lua", "Events/Loot.lua", "UI/MainFrame.lua" }) do
+    setfenv(assert(loadfile(path)), env)("PopLoot", LV)
 end
 local function eq(actual, expected, label)
     assert(actual == expected, label .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
@@ -25,8 +25,8 @@ local function withinBudget(callback)
     debug.sethook()
     assert(ok, err)
 end
-env.LootViewerDB = { g = { large = { d = { n = {}, i = {}, s = {} } } } }
-local names = env.LootViewerDB.g.large.d.n
+env.PopLootDB = { g = { large = { d = { n = {}, i = {}, s = {} } } } }
+local names = env.PopLootDB.g.large.d.n
 for index = 1, 6000 do names[index] = "Player" .. index .. "-Realm" end
 LV.Store:Initialize()
 local record = LV.Store:GuildRecord("large")

@@ -32,12 +32,16 @@ env.UIParent, env.GameTooltip = region("Frame"), region("GameTooltip")
 
 local handlers = {}
 local LV = { modules = {}, RegisterOptionalEvent = function() end, Print = function() end }
-function LV:RegisterEvent(event, callback) handlers[event] = callback end
-env.LootViewer = LV
+function LV:RegisterEvent(event, callback)
+    local previous = handlers[event]
+    handlers[event] = previous and function(...) previous(...) callback(...) end or callback
+end
+env.C_AddOns = { IsAddOnLoaded = function() return false end, EnableAddOn = function() end, LoadAddOn = function() return true end }
+env.PopLoot = LV
 env._G = env
 for _, path in ipairs({ "Core/Constants.lua", "Core/Util.lua", "Core/Seasons.lua", "Core/Tier.lua",
-    "Core/Store.lua", "Core/Rebrand.lua", "UI/Widgets.lua" }) do
-    setfenv(assert(loadfile(path)), env)("LootViewer", LV)
+    "Core/Migration.lua", "Core/Store.lua", "Core/Rebrand.lua", "UI/Widgets.lua" }) do
+    setfenv(assert(loadfile(path)), env)("PopLoot", LV)
 end
 local function eq(actual, expected, label)
     assert(actual == expected, label .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
@@ -45,7 +49,7 @@ end
 
 local function loadSeasons(interface)
     build = interface
-    setfenv(assert(loadfile("Core/Seasons.lua")), env)("LootViewer", LV)
+    setfenv(assert(loadfile("Core/Seasons.lua")), env)("PopLoot", LV)
 end
 eq(LV.Seasons:CurrentSeasonID(), "midnight-2", "Season 2 on 12.1.7")
 eq(LV.Seasons:IsKnownRaid(3051), false, "Worldcore is off before 12.2.0")
@@ -78,29 +82,25 @@ eq(LV.Tier:Token(281886).name, "Orderforged Blueprint", "Known plate shoulder to
 eq(LV.Tier:Token(270909).seasonID, "midnight-2", "Season 2 tokens unchanged")
 print("PASS: Season 3 turns on from patch 12.2.0 and tokens resolve")
 
-env.LootViewerDB = false
+env.PopLootDB = { a = { rebrandNoticeSeen = true } }
 LV.Store:Initialize()
 combat = true
 handlers.PLAYER_LOGIN()
 eq(shown, 0, "Notice waits for combat")
 combat = false
 handlers.PLAYER_REGEN_ENABLED()
-eq(shown, 1, "Notice shows after combat")
+eq(shown, 1, "Notice shows after combat, also to players who closed the earlier one")
+assert(LV.Rebrand:Message():find("is now", 1, true), "Completed wording")
 env.StaticPopupDialogs.LOOTVIEWER_REBRAND_NOTICE.OnHide()
 handlers.PLAYER_LOGIN()
 handlers.PLAYER_REGEN_ENABLED()
 eq(shown, 1, "Closed notice never repeats")
-env.LootViewerDB.a.rebrandNoticeSeen = nil
-assert(LV.Rebrand:Message():find("is officially becoming", 1, true), "Upcoming wording before 12.2.0")
-build = 120200
-assert(LV.Rebrand:Message():find("is now", 1, true), "Completed wording on 12.2.0")
+env.PopLootDB = false
+LV.Store:Initialize()
+eq(LV.freshInstall, true, "No old data is a new install")
 handlers.PLAYER_LOGIN()
-eq(shown, 1, "New installs on 12.2.0 are not told about the old name")
-env.LootViewerDB.a.rebrandNoticeSeen, LV.freshInstall = nil, nil
-handlers.PLAYER_LOGIN()
-eq(shown, 2, "Existing users who update after 12.2.0 see the notice")
-build = 120107
-print("PASS: rebrand notice shows once per account with wording for the current patch")
+eq(shown, 1, "New installs are not told about the old name")
+print("PASS: rebrand notice shows once per account")
 
 LV.UI = { content = region("Frame"), SelectedSeasonFilter = function() return "midnight-2" end }
 setfenv(assert(loadfile("Options/Configuration.lua")), env)()

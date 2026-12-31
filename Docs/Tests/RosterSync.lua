@@ -28,10 +28,10 @@ local function newClient(name, rank)
         self.events[event] = self.events[event] or {}
         table.insert(self.events[event], handler)
     end
-    for _, file in ipairs({ "Constants", "Util", "Store", "Guild", "RosterSync", "DataSync" }) do
-        assert(loadfile("Core/" .. file .. ".lua"))("LootViewer", LV)
+    for _, file in ipairs({ "Constants", "Util", "Migration", "Store", "Guild", "RosterSync", "DataSync" }) do
+        assert(loadfile("Core/" .. file .. ".lua"))("PopLoot", LV)
     end
-    LootViewerDB = {}
+    PopLootDB = {}
     LV.Store:Initialize()
     function LV.Util:PlayerFullName() return name end
     local info = { key = guildKey, name = "Test Guild", realm = "Realm", rankIndex = rank }

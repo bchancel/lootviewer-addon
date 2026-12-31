@@ -24,7 +24,7 @@ env.C_Club = {
 env.wipe = function(t) for key in pairs(t) do t[key] = nil end end
 local LV = { modules = {}, RegisterEvent = function() end, RosterSync = { publisherCache = {} } }
 for _, path in ipairs({ "Core/Util.lua", "Core/Guild.lua" }) do
-    setfenv(assert(loadfile(path)), env)("LootViewer", LV)
+    setfenv(assert(loadfile(path)), env)("PopLoot", LV)
 end
 local info = { key = "guild", name = "Guild", realm = "Realm" }
 function LV.Guild:ActualInfo() return info end

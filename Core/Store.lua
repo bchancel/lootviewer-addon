@@ -317,18 +317,15 @@ function LV.Store:RepairSyntheticPlayerAliases(record)
 end
 
 function LV.Store:Initialize()
-    if type(LootViewerDB) ~= "table" then
-        LootViewerDB = {}
-        LV.freshInstall = true
-    end
+    local db = LV.Migration:OpenDatabase()
 
-    LootViewerDB.v = LV.Constants.DB_VERSION
-    ensureTable(LootViewerDB, "g")
-    ensureTable(LootViewerDB, "c")
-    ensureTable(LootViewerDB, "a")
-    LV.Util:CopyDefaults(LootViewerDB.a, LV.Constants.DEFAULTS.account)
+    db.v = LV.Constants.DB_VERSION
+    ensureTable(db, "g")
+    ensureTable(db, "c")
+    ensureTable(db, "a")
+    LV.Util:CopyDefaults(db.a, LV.Constants.DEFAULTS.account)
 
-    local dungeon = ensureTable(LootViewerDB, "m")
+    local dungeon = ensureTable(db, "m")
     dungeon.v = LV.Constants.DB_VERSION
     ensureTable(dungeon, "d")
     ensureTable(dungeon.d, "n")
@@ -344,7 +341,7 @@ function LV.Store:Initialize()
     dungeon.next.bonus = tonumber(dungeon.next.bonus) or 1
     dungeon.next.trade = tonumber(dungeon.next.trade) or 1
 
-    self.db = LootViewerDB
+    self.db = db
     self.runtime = { rev = {}, dictionaryRecords = {}, dungeonRev = { n = {}, i = {}, s = {} } }
     self:EnsureDungeonReverseMaps(dungeon)
 end

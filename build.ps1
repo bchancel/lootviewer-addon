@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $root = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\', '/')
-$tocPath = Join-Path $root "LootViewer.toc"
+$tocPath = Join-Path $root "PopLoot.toc"
 
 if (-not $SkipVerify) {
     & (Join-Path $root "verify.ps1")
@@ -15,7 +15,7 @@ if (-not $SkipVerify) {
 
 $tocText = Get-Content -LiteralPath $tocPath -Raw
 if ($tocText -notmatch '(?m)^## Version:\s*(\d+\.\d+\.\d+(?:-\d+)?)\s*$') {
-    throw "LootViewer.toc does not contain a semantic ## Version value with an optional numeric prerelease suffix."
+    throw "PopLoot.toc does not contain a semantic ## Version value with an optional numeric prerelease suffix."
 }
 $version = $Matches[1]
 
@@ -28,11 +28,14 @@ elseif (-not [System.IO.Path]::IsPathRooted($OutputDirectory)) {
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\', '/')
 
 $buildRoot = Join-Path $root ".build"
-$packageRoot = Join-Path $buildRoot "LootViewer"
+$packageRoot = Join-Path $buildRoot "PopLoot"
 $optionsSourceRoot = Join-Path $root "Options"
-$optionsTocPath = Join-Path $optionsSourceRoot "LootViewer_Options.toc"
-$optionsPackageRoot = Join-Path $buildRoot "LootViewer_Options"
-$archivePath = Join-Path $OutputDirectory "LootViewer-$version.zip"
+$optionsTocPath = Join-Path $optionsSourceRoot "PopLoot_Options.toc"
+$optionsPackageRoot = Join-Path $buildRoot "PopLoot_Options"
+# The migration addon, still named LootViewer (Core/Migration.lua).
+$legacySourceRoot = Join-Path (Join-Path $root "Legacy") "LootViewer"
+$legacyPackageRoot = Join-Path $buildRoot "LootViewer"
+$archivePath = Join-Path $OutputDirectory "PopLoot-$version.zip"
 
 function Get-TocEntries {
     param([string]$Path)
@@ -65,8 +68,9 @@ $tocEntries = Get-TocEntries -Path $tocPath
 $optionsTocEntries = Get-TocEntries -Path $optionsTocPath
 Assert-ChildPath -Candidate $packageRoot -Parent $root
 Assert-ChildPath -Candidate $optionsPackageRoot -Parent $root
+Assert-ChildPath -Candidate $legacyPackageRoot -Parent $root
 
-foreach ($stagingPath in @($packageRoot, $optionsPackageRoot)) {
+foreach ($stagingPath in @($packageRoot, $optionsPackageRoot, $legacyPackageRoot)) {
     if (Test-Path -LiteralPath $stagingPath) {
         Remove-Item -LiteralPath $stagingPath -Recurse -Force
     }
@@ -76,7 +80,7 @@ New-Item -ItemType Directory -Path $optionsPackageRoot -Force | Out-Null
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
 try {
-    Copy-Item -LiteralPath $tocPath -Destination (Join-Path $packageRoot "LootViewer.toc")
+    Copy-Item -LiteralPath $tocPath -Destination (Join-Path $packageRoot "PopLoot.toc")
 
     foreach ($entry in $tocEntries) {
         $relativePath = $entry -replace '[\\/]', [System.IO.Path]::DirectorySeparatorChar
@@ -88,7 +92,7 @@ try {
         Copy-Item -LiteralPath $sourcePath -Destination $destinationPath
     }
 
-    Copy-Item -LiteralPath $optionsTocPath -Destination (Join-Path $optionsPackageRoot "LootViewer_Options.toc")
+    Copy-Item -LiteralPath $optionsTocPath -Destination (Join-Path $optionsPackageRoot "PopLoot_Options.toc")
     foreach ($entry in $optionsTocEntries) {
         $relativePath = $entry -replace '[\\/]', [System.IO.Path]::DirectorySeparatorChar
         $sourcePath = Join-Path $optionsSourceRoot $relativePath
@@ -97,6 +101,8 @@ try {
         New-Item -ItemType Directory -Path $destinationDirectory -Force | Out-Null
         Copy-Item -LiteralPath $sourcePath -Destination $destinationPath
     }
+
+    Copy-Item -LiteralPath $legacySourceRoot -Destination $legacyPackageRoot -Recurse
 
     if (Test-Path -LiteralPath $archivePath) {
         Remove-Item -LiteralPath $archivePath -Force
@@ -108,7 +114,7 @@ try {
         [System.IO.Compression.ZipArchiveMode]::Create
     )
     try {
-        foreach ($stagingPath in @($packageRoot, $optionsPackageRoot)) {
+        foreach ($stagingPath in @($packageRoot, $optionsPackageRoot, $legacyPackageRoot)) {
             Get-ChildItem -LiteralPath $stagingPath -File -Recurse | ForEach-Object {
                 $relativePath = $_.FullName.Substring($buildRoot.Length).TrimStart([char[]]'\/').Replace('\', '/')
                 [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
@@ -138,10 +144,12 @@ try {
     }
 
     $expectedEntries = @(
+        "PopLoot/PopLoot.toc"
+        $tocEntries | ForEach-Object { "PopLoot/$($_.Replace('\', '/'))" }
+        "PopLoot_Options/PopLoot_Options.toc"
+        $optionsTocEntries | ForEach-Object { "PopLoot_Options/$($_.Replace('\', '/'))" }
         "LootViewer/LootViewer.toc"
-        $tocEntries | ForEach-Object { "LootViewer/$($_.Replace('\', '/'))" }
-        "LootViewer_Options/LootViewer_Options.toc"
-        $optionsTocEntries | ForEach-Object { "LootViewer_Options/$($_.Replace('\', '/'))" }
+        "LootViewer/Legacy.lua"
     ) | Sort-Object
 
     $differences = @(Compare-Object -ReferenceObject $expectedEntries -DifferenceObject $actualEntries)
@@ -151,7 +159,7 @@ try {
     }
 }
 finally {
-    foreach ($stagingPath in @($packageRoot, $optionsPackageRoot)) {
+    foreach ($stagingPath in @($packageRoot, $optionsPackageRoot, $legacyPackageRoot)) {
         if (Test-Path -LiteralPath $stagingPath) {
             Remove-Item -LiteralPath $stagingPath -Recurse -Force
         }
@@ -161,4 +169,4 @@ finally {
     }
 }
 
-Write-Host "LootViewer package created: $archivePath" -ForegroundColor Green
+Write-Host "PopLoot package created: $archivePath" -ForegroundColor Green

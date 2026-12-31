@@ -38,13 +38,13 @@ local function eq(actual, expected, label)
     assert(actual == expected, label .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual))
 end
 local function newClient(name, rank, key)
-    local LV = { modules = {}, prints = {}, name = "LootViewer" }
+    local LV = { modules = {}, prints = {}, name = "PopLoot" }
     function LV:Print(message) self.prints[#self.prints + 1] = message end
     function LV:RegisterEvent() end
-    for _, file in ipairs({ "Constants", "Util", "Store", "Guild", "Comms", "RosterSync", "RosterTransfer" }) do
-        assert(loadfile("Core/" .. file .. ".lua"))("LootViewer", LV)
+    for _, file in ipairs({ "Constants", "Util", "Migration", "Store", "Guild", "Comms", "RosterSync", "RosterTransfer" }) do
+        assert(loadfile("Core/" .. file .. ".lua"))("PopLoot", LV)
     end
-    LootViewerDB = {}
+    PopLootDB = {}
     LV.Store:Initialize()
     function LV.Util:PlayerFullName() return name end
     local info = { key = key or "test-guild", name = "Test Guild", realm = "Sargeras", rankIndex = rank }
@@ -340,7 +340,7 @@ eq(next(imported.ro), nil, "Empty import clears roster")
 print("PASS: confirmed empty exports can clear a roster")
 
 -- Exercise the real UI confirmation path without constructing Blizzard frames.
-assert(loadfile("UI/MainFrame.lua"))("LootViewer", receiver)
+assert(loadfile("UI/MainFrame.lua"))("PopLoot", receiver)
 function receiver.UI:Refresh() end
 local confirmation
 function receiver.UI:ShowConfirmationDialog(options) confirmation = options end

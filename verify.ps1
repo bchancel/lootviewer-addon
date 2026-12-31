@@ -2,32 +2,32 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $root = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\', '/')
-$tocPath = Join-Path $root "LootViewer.toc"
-$optionsTocPath = Join-Path $root "Options\LootViewer_Options.toc"
+$tocPath = Join-Path $root "PopLoot.toc"
+$optionsTocPath = Join-Path $root "Options\PopLoot_Options.toc"
 if (-not (Test-Path -LiteralPath $tocPath -PathType Leaf)) {
-    throw "Missing LootViewer.toc."
+    throw "Missing PopLoot.toc."
 }
 
 $tocText = Get-Content -LiteralPath $tocPath -Raw
 if ($tocText -notmatch '(?m)^## Interface:\s*120200,\s*120107,\s*120100,\s*120007\s*$') {
-    throw "LootViewer.toc is not targeting Retail interfaces 120200, 120107, 120100, and 120007."
+    throw "PopLoot.toc is not targeting Retail interfaces 120200, 120107, 120100, and 120007."
 }
 if ($tocText -notmatch '(?m)^## Title:\s*PopLoot \(Formerly LootViewer\)\s*$') {
-    throw "LootViewer.toc has an unexpected title."
+    throw "PopLoot.toc has an unexpected title."
 }
 if ($tocText -notmatch '(?m)^## Version:\s*(\d+\.\d+\.\d+(?:-\d+)?)\s*$') {
-    throw "LootViewer.toc does not contain a semantic version with an optional numeric prerelease suffix."
+    throw "PopLoot.toc does not contain a semantic version with an optional numeric prerelease suffix."
 }
 $tocVersion = $Matches[1]
-$runtimeText = Get-Content -LiteralPath (Join-Path $root "LootViewer.lua") -Raw
+$runtimeText = Get-Content -LiteralPath (Join-Path $root "PopLoot.lua") -Raw
 if ($runtimeText -notmatch '(?m)^LV\.version\s*=\s*"(\d+\.\d+\.\d+(?:-\d+)?)"\s*$') {
-    throw "LootViewer.lua does not contain a semantic LV.version value with an optional numeric prerelease suffix."
+    throw "PopLoot.lua does not contain a semantic LV.version value with an optional numeric prerelease suffix."
 }
 if ($Matches[1] -ne $tocVersion) {
-    throw "LootViewer.toc version $tocVersion does not match LootViewer.lua version $($Matches[1])."
+    throw "PopLoot.toc version $tocVersion does not match PopLoot.lua version $($Matches[1])."
 }
-if ($tocText -notmatch '(?m)^## SavedVariables:\s*LootViewerDB\s*$') {
-    throw "LootViewer.toc does not declare LootViewerDB."
+if ($tocText -notmatch '(?m)^## SavedVariables:\s*PopLootDB\s*$') {
+    throw "PopLoot.toc does not declare PopLootDB."
 }
 if ($tocText -match '(?m)^## X-Curse-Project-ID:\s*(\S+)\s*$') {
     if ($Matches[1] -notmatch '^\d+$') {
@@ -39,11 +39,12 @@ else {
 }
 
 $expectedTocEntries = @(
-    "LootViewer.lua"
+    "PopLoot.lua"
     "Core/Constants.lua"
     "Core/Util.lua"
     "Core/Seasons.lua"
     "Core/Tier.lua"
+    "Core/Migration.lua"
     "Core/Store.lua"
     "Core/OptionsLoader.lua"
     "Core/Rebrand.lua"
@@ -73,7 +74,7 @@ $tocEntries = @(
 $tocDifferences = @(Compare-Object -ReferenceObject $expectedTocEntries -DifferenceObject $tocEntries -SyncWindow 0)
 if ($tocDifferences.Count -gt 0) {
     $detail = ($tocDifferences | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; '
-    throw "LootViewer.toc runtime order changed unexpectedly: $detail"
+    throw "PopLoot.toc runtime order changed unexpectedly: $detail"
 }
 
 $missing = @()
@@ -89,7 +90,7 @@ if ($missing.Count -gt 0) {
 
 $coreRuntimeLuaFiles = @(
     Get-ChildItem -LiteralPath $root -Force |
-        Where-Object { $_.Name -notin @('dist', '.build', 'Options', 'Docs', '.git', '.agents', '.codex') } |
+        Where-Object { $_.Name -notin @('dist', '.build', 'Options', 'Legacy', 'Docs', '.git', '.agents', '.codex') } |
         ForEach-Object {
             if ($_.PSIsContainer) { Get-ChildItem -LiteralPath $_.FullName -File -Filter '*.lua' -Recurse }
             elseif ($_.Extension -eq '.lua') { $_ }
@@ -103,18 +104,26 @@ if ($unreferencedLua.Count -gt 0) {
     throw "Lua source and TOC entries do not match: $detail"
 }
 
+# The migration addon must load wherever PopLoot does, or old data can't be brought over.
+$legacyTocText = Get-Content -LiteralPath (Join-Path $root "Legacy/LootViewer/LootViewer.toc") -Raw
+$interfaceLine = [regex]::Match($tocText, '(?m)^## Interface:[^\r\n]*').Value
+if (-not $legacyTocText.Contains($interfaceLine) -or $legacyTocText -notmatch '(?m)^## SavedVariables:\s*LootViewerDB\s*$' -or
+    $legacyTocText -notmatch '(?m)^## LoadOnDemand:\s*1\s*$') {
+    throw "Legacy/LootViewer/LootViewer.toc needs PopLoot's interfaces, LootViewerDB and LoadOnDemand."
+}
+
 $optionsTocText = Get-Content -LiteralPath $optionsTocPath -Raw
 foreach ($pattern in @(
     '(?m)^## Interface:\s*120200,\s*120107,\s*120100,\s*120007\s*$',
-    '(?m)^## Dependencies:\s*LootViewer\s*$',
+    '(?m)^## Dependencies:\s*PopLoot\s*$',
     '(?m)^## LoadOnDemand:\s*1\s*$'
 )) {
     if ($optionsTocText -notmatch $pattern) {
-        throw "LootViewer_Options.toc is missing required on-demand addon metadata."
+        throw "PopLoot_Options.toc is missing required on-demand addon metadata."
     }
 }
 if ($optionsTocText -notmatch "(?m)^## Version:\s*$([regex]::Escape($tocVersion))\s*$") {
-    throw "LootViewer_Options.toc version does not match LootViewer.toc version $tocVersion."
+    throw "PopLoot_Options.toc version does not match PopLoot.toc version $tocVersion."
 }
 $optionsTocEntries = @(
     Get-Content -LiteralPath $optionsTocPath | ForEach-Object {
@@ -123,7 +132,7 @@ $optionsTocEntries = @(
     }
 )
 if ($optionsTocEntries.Count -ne 1 -or $optionsTocEntries[0] -ne 'Configuration.lua') {
-    throw "LootViewer_Options.toc has unexpected runtime files."
+    throw "PopLoot_Options.toc has unexpected runtime files."
 }
 
 $runtimeLuaPaths = @($coreRuntimeLuaFiles) + @($optionsTocEntries | ForEach-Object { "Options/$_" })
@@ -163,10 +172,11 @@ foreach ($entry in $forbiddenWebEntries) {
 }
 
 $pkgmetaText = Get-Content -LiteralPath (Join-Path $root ".pkgmeta") -Raw
-if ($pkgmetaText -notmatch '(?m)^package-as:\s*LootViewer\s*$' -or
+if ($pkgmetaText -notmatch '(?m)^package-as:\s*PopLoot\s*$' -or
     $pkgmetaText -notmatch '(?m)^manual-changelog:\s*CHANGELOG\.md\s*$' -or
-    $pkgmetaText -notmatch '(?m)^\s*LootViewer/Options:\s*LootViewer_Options\s*$') {
-    throw ".pkgmeta is missing the LootViewer package name or changelog configuration."
+    $pkgmetaText -notmatch '(?m)^\s*PopLoot/Options:\s*PopLoot_Options\s*$' -or
+    $pkgmetaText -notmatch '(?m)^\s*PopLoot/Legacy/LootViewer:\s*LootViewer\s*$') {
+    throw ".pkgmeta is missing the PopLoot package name or changelog configuration."
 }
 foreach ($ignoredEntry in @('AGENTS.md', 'Docs', 'README.md', 'build.ps1', 'deploy.ps1', 'update_and_push.ps1', 'verify.ps1')) {
     if ($pkgmetaText -notmatch "(?m)^\s*-\s+$([regex]::Escape($ignoredEntry))\s*$") {
@@ -184,7 +194,7 @@ if ($releaseWorkflowText -notmatch 'BigWigsMods/packager@v2' -or
 
 foreach ($slashCommand in @('/lv', '/lootviewer', '/pl', '/poploot')) {
     if ($runtimeText -notmatch "(?m)^SLASH_LOOTVIEWER\d = `"$slashCommand`"\s*$") {
-        throw "LootViewer.lua is missing the $slashCommand command."
+        throw "PopLoot.lua is missing the $slashCommand command."
     }
 }
 
@@ -205,7 +215,7 @@ $uiText = Get-Content -LiteralPath (Join-Path $root "UI\MainFrame.lua") -Raw
 $widgetsText = Get-Content -LiteralPath (Join-Path $root "UI\Widgets.lua") -Raw
 $historyMeterText = Get-Content -LiteralPath (Join-Path $root "UI\HistoryMeters.lua") -Raw
 $optionsText = Get-Content -LiteralPath (Join-Path $root "Options\Configuration.lua") -Raw
-if ($storeText -notmatch 'LootViewerDB' -or $storeText -notmatch 'guild') {
+if ($storeText -notmatch 'OpenDatabase' -or $storeText -notmatch 'guild') {
     throw "Core/Store.lua no longer exposes the guild-scoped SavedVariables store."
 }
 if ($raidText -notmatch 'ENCOUNTER_' -or $lootText -notmatch 'LOOT_' -or $tradeText -notmatch 'TRADE_') {
@@ -730,4 +740,4 @@ if (Test-Path -LiteralPath $deployPath -PathType Leaf) {
     & $deployPath -WhatIf
 }
 
-Write-Host "LootViewer static verification passed." -ForegroundColor Green
+Write-Host "PopLoot static verification passed." -ForegroundColor Green

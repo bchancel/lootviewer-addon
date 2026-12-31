@@ -1,4 +1,4 @@
-local LV = _G.LootViewer
+local LV = _G.PopLoot
 if not LV or not LV.UI then
     return
 end

@@ -6,7 +6,7 @@ LV.frame = CreateFrame("Frame")
 LV.eventHandlers = {}
 LV.modules = {}
 
-_G.LootViewer = LV
+_G.PopLoot = LV
 
 function LV:Print(message)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33aaffPopLoot|r " .. tostring(message or ""))

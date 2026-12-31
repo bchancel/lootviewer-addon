@@ -17,7 +17,7 @@ local LV = { modules = {}, events = {}, Constants = { TRACK_PROMPT = "test-track
 function LV:RegisterEvent(event, handler) self.events[event] = handler end
 for _, path in ipairs({ "Core/Util.lua", "Events/Raid.lua" }) do
     local chunk = assert(loadfile(path))
-    setfenv(chunk, env)("LootViewer", LV)
+    setfenv(chunk, env)("PopLoot", LV)
 end
 
 local function eq(actual, expected, label)

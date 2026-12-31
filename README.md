@@ -4,7 +4,7 @@ PopLoot is a World of Warcraft Retail addon for guild-scoped raid attendance, lo
 
 Retail targets: WoW `12.2.0`, `12.1.7`, `12.1.0`, and `12.0.7` / interfaces `120200, 120107, 120100, 120007`.
 
-Only player-facing text uses the PopLoot name. Folders, the TOC filename, `LootViewerDB`, the addon message prefix, and the CurseForge project keep the LootViewer name so updates, saved data, and sync continue to work.
+The folder and saved data (`PopLoot.lua`, `PopLootDB`) are PopLoot too. On first login `Core/Migration.lua` copies `LootViewerDB` over by loading the small `Legacy/LootViewer` addon that ships alongside. The addon message prefix stays `LootViewer`, so sync works with members who have not updated.
 
 ## Features
 
@@ -42,7 +42,7 @@ Only player-facing text uses the PopLoot name. Folders, the TOC filename, `LootV
 - Lets any player correct Pugs attendance history and move a recorded raid between raid teams without breaking its linked attendance, boss kills, loot, or trades.
 - Scales loot Distribution bars proportionally against the highest recipient total, matching a DPS-meter presentation.
 - Remembers the last selected raid and dungeon minimum loot-level thresholds across window closes and UI reloads.
-- Loads the configuration UI only when requested through the companion `LootViewer_Options` addon.
+- Loads the configuration UI only when requested through the companion `PopLoot_Options` addon.
 
 ## Guild authority directive
 
@@ -62,9 +62,9 @@ PopLoot Authority: Trusted 0-3
 - `Core/`: storage, guild identity, communication, and data synchronization.
 - `Events/`: raid, loot, and trade collection.
 - `UI/`: the `/pl` interface and guild attendance overlay.
-- `Options/`: source for the `LootViewer_Options` load-on-demand companion addon.
+- `Options/`: source for the `PopLoot_Options` load-on-demand companion addon.
 - `Docs/SAVED_VARIABLES.md`: compact data format documentation.
-- `LootViewer.toc`: Retail addon manifest and release version.
+- `PopLoot.toc`: Retail addon manifest and release version.
 - `verify.ps1`: static source, manifest, and packaging checks.
 - `build.ps1`: creates a CurseForge-compatible zip in `dist/`.
 
@@ -75,14 +75,14 @@ PopLoot Authority: Trusted 0-3
 .\build.ps1
 ```
 
-The build contains sibling `LootViewer/` and `LootViewer_Options/` directories. The options addon depends on the main addon and is loaded only when Configuration is opened.
+The build contains sibling `PopLoot/`, `LootViewer/` (migration only) and `PopLoot_Options/` directories. The options addon depends on the main addon and is loaded only when Configuration is opened.
 
 ## Local deployment
 
 `deploy.ps1` is a local, ignored helper modeled after PopAuras. Its default target is:
 
 ```text
-C:\games\World of Warcraft\_retail_\Interface\AddOns\LootViewer
+C:\games\World of Warcraft\_retail_\Interface\AddOns\PopLoot
 ```
 
 Run it with:
@@ -96,7 +96,7 @@ Override the target with `-TargetRoot` or `LOOTVIEWER_ADDON_DEPLOY_TARGET`.
 ## CurseForge release setup
 
 1. Create the LootViewer project on CurseForge and copy its numeric project ID.
-2. Add `## X-Curse-Project-ID: <id>` to `LootViewer.toc`.
+2. Add `## X-Curse-Project-ID: <id>` to `PopLoot.toc`.
 3. Add a repository Actions secret named `CF_API_KEY` containing a CurseForge API token.
 4. Update `CHANGELOG.md`, then run `./update_and_push.ps1 -NewVersion <major.minor.patch> -Release`.
 
@@ -104,4 +104,4 @@ Tags matching `v*` run the BigWigs packager, create a GitHub release, and upload
 
 ## SavedVariables
 
-`LootViewerDB.g` is guild-scoped and uses compact dictionaries for character names, item strings, and repeated labels. `LootViewerDB.m` contains account-wide local dungeon runs, loot, bonus rolls, and observed trades, while `LootViewerDB.a` contains account settings. See `Docs/SAVED_VARIABLES.md` for the schema.
+`PopLootDB.g` is guild-scoped and uses compact dictionaries for character names, item strings, and repeated labels. `PopLootDB.m` contains account-wide local dungeon runs, loot, bonus rolls, and observed trades, while `PopLootDB.a` contains account settings. See `Docs/SAVED_VARIABLES.md` for the schema.

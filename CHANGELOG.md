@@ -1,5 +1,14 @@
 # Changelog
 
+## 12.2.1 - 2026-12-30
+
+1. LootViewer is now officially PopLoot.
+2. Your raid history, loot, rosters, and settings carry over the first time you log in.
+3. You will see a small LootViewer folder next to PopLoot. It only brings your data over, so please leave it in place for now.
+4. Your saved data is now in `PopLoot.lua` instead of `LootViewer.lua`. The old file is kept as a backup and is no longer updated.
+5. Sync still works with guild members who have not updated yet.
+6. `/lv` and `/lootviewer` still work.
+
 ## 12.2.0 - 2026-12-24
 
 1. LootViewer is becoming PopLoot, officially when patch 12.2.0 launches.

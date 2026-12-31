@@ -1,0 +1,3 @@
+-- LootViewer is now PopLoot. The game only loads LootViewer's saved data together with an addon in
+-- this folder, so this one exists for PopLoot to load once and copy from (Core/Migration.lua).
+-- It also replaces the old addon's files, so the two never run side by side.

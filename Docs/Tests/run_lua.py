@@ -14,7 +14,7 @@ from lupa.lua51 import LuaRuntime
 os.chdir(ROOT)
 lua = LuaRuntime(unpack_returned_tuples=True)
 compile_lua = lua.eval("function(path) assert(loadfile(path)) end")
-sources = [ROOT / "LootViewer.lua"]
+sources = [ROOT / "PopLoot.lua", ROOT / "Legacy" / "LootViewer" / "Legacy.lua"]
 for folder in ("Core", "Events", "UI", "Options"):
     sources.extend((ROOT / folder).glob("*.lua"))
 for path in sources:
@@ -25,4 +25,5 @@ lua.execute((ROOT / "Docs" / "Tests" / "SecretGuild.lua").read_text(encoding="ut
 lua.execute((ROOT / "Docs" / "Tests" / "HistoryPerformance.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "RosterSync.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "RosterTransfer.lua").read_text(encoding="utf-8"))
+lua.execute((ROOT / "Docs" / "Tests" / "Migration.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "Season3Rebrand.lua").read_text(encoding="utf-8"))

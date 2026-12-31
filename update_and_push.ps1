@@ -26,10 +26,10 @@ if (-not $originalBranch) {
     throw "Unable to determine the current branch. Switch to a branch before running this script."
 }
 
-$tocPath = Join-Path $PSScriptRoot "LootViewer.toc"
+$tocPath = Join-Path $PSScriptRoot "PopLoot.toc"
 $toc = Get-Content -LiteralPath $tocPath -Raw
 if ($toc -notmatch '(?m)^## Version:[ \t]*((\d+)\.(\d+)\.(\d+)(?:-\d+)?)[ \t]*\r?$') {
-    throw "Could not find a semantic ## Version value in LootViewer.toc."
+    throw "Could not find a semantic ## Version value in PopLoot.toc."
 }
 
 $currentVersion = $Matches[1]
@@ -37,16 +37,16 @@ $major = [int]$Matches[2]
 $minor = [int]$Matches[3]
 $patch = [int]$Matches[4]
 
-$runtimePath = Join-Path $PSScriptRoot "LootViewer.lua"
+$runtimePath = Join-Path $PSScriptRoot "PopLoot.lua"
 $runtime = Get-Content -LiteralPath $runtimePath -Raw
 if ($runtime -notmatch '(?m)^LV\.version[ \t]*=[ \t]*"\d+\.\d+\.\d+(?:-\d+)?"[ \t]*\r?$') {
-    throw "Could not find a semantic LV.version value in LootViewer.lua."
+    throw "Could not find a semantic LV.version value in PopLoot.lua."
 }
 
-$optionsTocPath = Join-Path $PSScriptRoot "Options\LootViewer_Options.toc"
+$optionsTocPath = Join-Path $PSScriptRoot "Options\PopLoot_Options.toc"
 $optionsToc = Get-Content -LiteralPath $optionsTocPath -Raw
 if ($optionsToc -notmatch '(?m)^## Version:[ \t]*\d+\.\d+\.\d+(?:-\d+)?[ \t]*\r?$') {
-    throw "Could not find a semantic ## Version value in LootViewer_Options.toc."
+    throw "Could not find a semantic ## Version value in PopLoot_Options.toc."
 }
 
 if ($NewVersion) {

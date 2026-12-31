@@ -1,7 +1,9 @@
-package-as: LootViewer
+package-as: PopLoot
 
 move-folders:
-  LootViewer/Options: LootViewer_Options
+  PopLoot/Options: PopLoot_Options
+  # Lets PopLoot load LootViewer's saved data (Core/Migration.lua).
+  PopLoot/Legacy/LootViewer: LootViewer
 
 enable-nolib-creation: no
 manual-changelog: CHANGELOG.md

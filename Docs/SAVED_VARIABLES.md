@@ -1,6 +1,8 @@
 # SavedVariables Draft
 
-This draft is the contract for the future `LootViewer.lua` upload parser.
+This draft is the contract for the future `PopLoot.lua` upload parser.
+Before 12.2.1 the same data was `LootViewerDB` in `LootViewer.lua`; that file stays
+behind after the migration and is no longer updated.
 
 The top-level `g` table contains guild records. The compact `c.ui` table stores
 the local `/lv` window state and global raid/dungeon view selection. The `a`
@@ -20,7 +22,7 @@ non-Raid-Finder raid content outside all configured team schedule windows.
 ```lua
 {
   v = 2,
-  a = { dungeonLogging = false, autoPugRaids = false, rebrandNoticeSeen = true },
+  a = { dungeonLogging = false, autoPugRaids = false, renameNoticeSeen = true },
   c = {
     ui = {
       context = "raid:midnight-2",

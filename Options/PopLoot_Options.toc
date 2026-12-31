@@ -1,9 +1,10 @@
 ## Interface: 120200, 120107, 120100, 120007
 ## Title: PopLoot Options
+## Group: PopLoot
 ## Notes: On-demand configuration panel for PopLoot.
-## Author: LootViewer
+## Author: PopLoot
 ## Version: 12.2.0
-## Dependencies: LootViewer
+## Dependencies: PopLoot
 ## LoadOnDemand: 1
 
 Configuration.lua

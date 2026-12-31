@@ -11,7 +11,7 @@ function LV.OptionsLoader:IsLoaded()
         return true
     end
     return C_AddOns and C_AddOns.IsAddOnLoaded
-        and C_AddOns.IsAddOnLoaded("LootViewer_Options") == true
+        and C_AddOns.IsAddOnLoaded("PopLoot_Options") == true
 end
 
 function LV.OptionsLoader:EnsureLoaded()
@@ -25,15 +25,15 @@ function LV.OptionsLoader:EnsureLoaded()
         return false, "C_AddOns.LoadAddOn is unavailable"
     end
 
-    local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, "LootViewer_Options")
+    local ok, loaded, reason = pcall(C_AddOns.LoadAddOn, "PopLoot_Options")
     if not ok then
         return false, tostring(loaded or "options load failed")
     end
     if loaded ~= true and not self:IsLoaded() then
-        return false, tostring(reason or "LootViewer_Options is disabled or missing")
+        return false, tostring(reason or "PopLoot_Options is disabled or missing")
     end
     if not (LV.UI and type(LV.UI.RenderConfig) == "function") then
-        return false, "LootViewer_Options loaded without registering Configuration"
+        return false, "PopLoot_Options loaded without registering Configuration"
     end
     return true
 end
