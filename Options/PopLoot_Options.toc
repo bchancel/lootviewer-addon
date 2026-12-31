@@ -3,7 +3,7 @@
 ## Group: PopLoot
 ## Notes: On-demand configuration panel for PopLoot.
 ## Author: PopLoot
-## Version: 12.2.0
+## Version: 12.2.1
 ## Dependencies: PopLoot
 ## LoadOnDemand: 1
 
