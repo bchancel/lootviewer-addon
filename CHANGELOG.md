@@ -1,5 +1,16 @@
 # Changelog
 
+## 12.2.2 - 2027-01-01
+
+1. The player window now has a color-coded attendance summary and can be filtered by attendance type.
+2. Each raid team can choose which roster types get a NoShow for missing a raid.
+3. Removing a player from the roster stops counting raids missed afterwards.
+4. Raid History is easier to read.
+5. Cleaned up the Roster page.
+6. Fixed a bug causing some players to show up as "Unknown".
+7. Loot with missing bosses can be filled in from rolls or marked as Trash.
+8. Fixed some leftover branding to PopLoot.
+
 ## 12.2.1 - 2026-12-30
 
 1. LootViewer is now officially PopLoot.

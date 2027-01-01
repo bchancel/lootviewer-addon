@@ -176,12 +176,12 @@ function LV.RosterTransfer:Import(guildKey, value, sender, memberID)
     if errorText then return nil, errorText end
     team = team or LV.Store:AddRaidTeam(guildKey, data.team)
     if not team then return nil, "Unable to create the roster team." end
-    local roster = LV.Store:TeamRoster(guildKey, team.id)
-    wipe(roster)
+    local noteRemovals = LV.Store:ReplaceTeamRoster(guildKey, team.id)
     for _, row in ipairs(data.rows) do
         local nameID = LV.Store:NameID(guildKey, row.player)
         LV.Store:SetTeamRosterPlayer(guildKey, team.id, nameID, row.type, row.primary, row.secondary)
     end
+    noteRemovals()
     if sender then
         team.rt, team.rby = data.revision, LV.Store:NameID(guildKey, data.author)
     else

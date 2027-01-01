@@ -3,7 +3,6 @@ local _, LV = ...
 LV.UI = {}
 LV.modules.UI = LV.UI
 
-local METER_DETAIL_PAGE_SIZE = 5
 local HISTORY_PAGE_SIZE = 15
 local RAID_HISTORY_GUILD_FILTER = "__guild_raids__"
 
@@ -181,12 +180,20 @@ local meterColors = {
     empty = { 0.039, 0.055, 0.067, 1 },
 }
 
+local raidReasonLabels = {
+    auto_scheduled = "Scheduled",
+    auto_pug = "Pug",
+    prompt = "Scheduled",
+    adhoc = "Ad hoc",
+    slash = "Manual",
+}
+
 local detailStatusColors = {
     prejoin = meterColors.prejoin,
     here = meterColors.here,
     bench = meterColors.here,
     late = meterColors.late,
-    out = { 0, 0, 0, 0.95 },
+    out = meterColors.out,
     noshow = meterColors.noshow,
     empty = meterColors.empty,
 }
@@ -1843,6 +1850,36 @@ function LV.UI:AttendanceMeterRate(row, raidCount)
     return ((row and row.attended) or 0) / eligibleRaids
 end
 
+-- Who a team tracks, by main: the current roster, plus when others came off it.
+function LV.UI:TeamTracking(guildKey, team)
+    local tracking = { current = {}, removed = {}, types = LV.Store:NoShowTypes(team) }
+    local function collect(source, target)
+        for nameID, entry in pairs(type(source) == "table" and source or {}) do
+            local rollupID = self:AttendanceRollupID(guildKey, nameID)
+            if rollupID and type(entry) == "table"
+                and (not target[rollupID] or tonumber(rollupID) == tonumber(nameID)) then
+                target[rollupID] = entry
+            end
+        end
+    end
+    collect(team and team.ro, tracking.current)
+    collect(team and team.rx, tracking.removed)
+    return tracking
+end
+
+-- What a raid with nothing recorded means for a guild member: "noshow", "empty"
+-- (Not marked), or nil when the team was not tracking them.
+function LV.UI:MissedRaidStatus(tracking, raid, rollupID)
+    local entry = tracking.current[rollupID]
+    if not entry then
+        entry = tracking.removed[rollupID]
+        if not entry or (tonumber(raid.st) or 0) >= (tonumber(entry.at) or 0) then
+            return nil
+        end
+    end
+    return tracking.types[entry.t or "raider"] and "noshow" or "empty"
+end
+
 function LV.UI:AttendanceMeterRows(guildKey, record, range, teamID, showPugs)
     local players = {}
     local raidRows = {}
@@ -1919,9 +1956,18 @@ function LV.UI:AttendanceMeterRows(guildKey, record, range, teamID, showPugs)
         end
     end
 
+    local trackingByTeam = {}
+    for _, raidRow in ipairs(raidRows) do
+        local raidTeamID = raidRow.raid.team or "main"
+        if not trackingByTeam[raidTeamID] then
+            trackingByTeam[raidTeamID] = self:TeamTracking(guildKey, LV.Store:GetTeamByID(record, raidTeamID))
+        end
+    end
+
     for _, row in pairs(players) do
         row.firstGuildRaidAt = firstGuildRaidByPlayer[row.id]
         row.prejoin = 0
+        local untracked = 0
         for _, raidRow in ipairs(raidRows) do
             local choice = groupedByRaid[raidRow.id] and groupedByRaid[raidRow.id][row.id]
             local beforeJoin = row.rosterTag ~= "pug" and row.firstGuildRaidAt
@@ -1930,15 +1976,30 @@ function LV.UI:AttendanceMeterRows(guildKey, record, range, teamID, showPugs)
             if beforeJoin then
                 row.prejoin = row.prejoin + 1
             end
-            row.nights[#row.nights + 1] = {
-                raidID = raidRow.id,
-                raid = raidRow.raid,
-                status = beforeJoin and "prejoin" or (choice and choice.status or "empty"),
-                actorID = not beforeJoin and choice and choice.actorID or nil,
-                actorName = not beforeJoin and choice and choice.actorName or nil,
-            }
+            -- Pugs are never expected, and a raid still running may yet see them join.
+            local status = choice and choice.status or "empty"
+            if status == "empty" and not beforeJoin and row.rosterTag ~= "pug"
+                and not LV.Store:IsGlobalPugTeam(raidRow.raid.team)
+                and tostring(record.cur or "") ~= tostring(raidRow.id) then
+                status = self:MissedRaidStatus(trackingByTeam[raidRow.raid.team or "main"], raidRow.raid, row.id)
+                if status == "noshow" then
+                    row.noshow = row.noshow + 1
+                    row.total = row.total + 1
+                end
+            end
+            if status then
+                row.nights[#row.nights + 1] = {
+                    raidID = raidRow.id,
+                    raid = raidRow.raid,
+                    status = beforeJoin and "prejoin" or status,
+                    actorID = not beforeJoin and choice and choice.actorID or nil,
+                    actorName = not beforeJoin and choice and choice.actorName or nil,
+                }
+            else
+                untracked = untracked + 1
+            end
         end
-        row.eligibleRaids = math.max(0, #raidRows - row.prejoin)
+        row.eligibleRaids = math.max(0, #raidRows - row.prejoin - untracked)
     end
 
     local rows = {}
@@ -2297,24 +2358,41 @@ function LV.UI:RenderTeamRoster()
     -- Team tabs, with the add/find box at the right end of the row.
     local tabHost = CreateFrame("Frame", nil, self.content)
     tabHost:SetPoint("TOPLEFT", 22, -84)
-    tabHost:SetSize(math.max(200, listWidth - 280), 38)
-    local previousTab
+    local tabSpace = math.max(200, listWidth - 294)
+    tabHost:SetSize(tabSpace, 38)
+    local function selectTeam(teamID)
+        self.rosterTeamID = teamID
+        self.rosterSelectedNameID = nil
+        self.rosterCandidateID = nil
+        self.rosterSearch = ""
+        self:Refresh()
+    end
+    local tabs, tabsWidth = {}, 0
     for _, tabTeam in ipairs(teams) do
         local teamID = tabTeam.id
         local tab = LV.Widgets:Tab(tabHost, tabTeam.name, 120, 38, function()
-            self.rosterTeamID = teamID
-            self.rosterSelectedNameID = nil
-            self.rosterCandidateID = nil
-            self.rosterSearch = ""
-            self:Refresh()
+            selectTeam(teamID)
         end)
-        if previousTab then
-            tab:SetPoint("LEFT", previousTab, "RIGHT", 4, 0)
-        else
-            tab:SetPoint("LEFT")
-        end
+        local tabWidth = math.max(72, math.ceil(tonumber(tab.text:GetStringWidth()) or 96) + 24)
+        tab:SetWidth(tabWidth)
+        tab:SetPoint("LEFT", tabsWidth, 0)
         LV.Widgets:SetButtonActive(tab, teamID == team.id)
-        previousTab = tab
+        tabs[#tabs + 1] = tab
+        tabsWidth = tabsWidth + tabWidth + 4
+    end
+    -- Too many or too long team names to fit beside the search box: use a menu.
+    if tabsWidth - 4 > tabSpace then
+        for _, tab in ipairs(tabs) do
+            tab:Hide()
+        end
+        local teamChoices = {}
+        for _, choice in ipairs(teams) do
+            teamChoices[#teamChoices + 1] = { value = choice.id, label = choice.name }
+        end
+        local teamPicker = LV.Widgets:Dropdown(tabHost, teamChoices, function()
+            return team.id
+        end, selectTeam, math.min(240, tabSpace))
+        teamPicker:SetPoint("LEFT")
     end
 
     local candidates = self:TeamRosterCandidates(guildInfo.key, record, team.id)
@@ -2459,8 +2537,13 @@ function LV.UI:RenderTeamRoster()
         return matches
     end
 
-    search:SetScript("OnTextChanged", function(edit)
-        updateResults(edit:GetText())
+    search:SetScript("OnTextChanged", function(edit, userInput)
+        -- Filling the box after a pick also fires this; only typing opens the list.
+        if userInput then
+            updateResults(edit:GetText())
+        else
+            searchHint:SetShown(LV.Util:Trim(edit:GetText()) == "")
+        end
     end)
     search:SetScript("OnEscapePressed", function(edit)
         resultFrame:Hide()
@@ -2547,9 +2630,13 @@ function LV.UI:RenderTeamRoster()
         local selectedInviteFilter = self.rosterInviteFilters[team.id] or "raiders"
         local minutesUntil = math.ceil(((tonumber(inviteWindow.scheduledStartAt) or LV.Util:ServerNow())
             - LV.Util:ServerNow()) / 60)
-        local timingText = inviteWindow.always and "Always available"
+        local activeSession = LV.Raid:GetActiveSession()
+        local tracking = activeSession and tostring(activeSession.team or "main") == tostring(team.id)
+        local timingText = tracking and "Raid in progress"
+            or inviteWindow.always and "Always available"
             or minutesUntil > 0 and ("Starts in " .. tostring(minutesUntil) .. " min")
-            or "Raid in progress"
+            or minutesUntil == 0 and "Raid time is now"
+            or ("Raid time was " .. tostring(-minutesUntil) .. " min ago")
         local inviteLabel = self:ToolbarLabel(toolbar, "Invite")
         inviteLabel:SetPoint("LEFT", 24, 0)
         local inviteFilter = LV.Widgets:Dropdown(toolbar, rosterInviteFilterValues, function()
@@ -2908,11 +2995,19 @@ function LV.UI:RenderTeamRoster()
         end
         if saved then
             self.rosterTeamID = formTeam.id
+            self.rosterCandidateID = nil
+            self.rosterSearch = ""
             LV:Print("Saved " .. LV.Util:ShortName(selectedFullName) .. " to " .. tostring(formTeam.name) .. ".")
             self:Refresh()
         end
     end, "primary")
     saveRoster:SetPoint("TOPLEFT", 18, nextY - 18)
+    local saveTextWidth = math.ceil(tonumber(saveRoster.text:GetStringWidth()) or 96)
+    saveRoster:SetWidth(math.min(fieldWidth, math.max(120, saveTextWidth + 28)))
+    if saveTextWidth + 28 > fieldWidth then
+        saveRoster.text:SetWidth(fieldWidth - 20)
+        saveRoster.text:SetWordWrap(false)
+    end
     saveRoster:SetEnabled(canManageRoster)
 
     if assignment and canManageRoster then
@@ -2990,6 +3085,14 @@ function LV.UI:RenderAttendance()
     self:RenderAttendanceDetail(detail, guildInfo.key, record)
 end
 
+function LV.UI:RaidTypeLabel(raid)
+    if raid.adhoc then
+        return "Ad hoc"
+    end
+    local reason = LV.Util:Trim(raid.reason)
+    return raidReasonLabels[reason] or (reason ~= "" and reason or "Raid")
+end
+
 function LV.UI:RenderAttendanceHistory(parent, guildKey, record)
     local rows = self:AttendanceRows(guildKey, record, self.attendanceSeason, self.attendanceTeamID)
     local selectedVisible = false
@@ -3034,23 +3137,25 @@ function LV.UI:RenderAttendanceHistory(parent, guildKey, record)
         })
     end
 
-    local lootByRaid, visibleRaids, warboundByItem = {}, {}, {}
+    local lootByRaid, visibleRaids, skippedByItem = {}, {}, {}
     for _, row in ipairs(rows) do
         visibleRaids[tostring(row.id)] = true
     end
     for _, loot in ipairs(record.l or {}) do
         if type(loot) == "table" and loot.sid and visibleRaids[tostring(loot.sid)] then
-            -- Reuse binding checks within this render, including non-warbound items.
+            -- Reuse binding and exclusion checks within this render, including counted items.
             -- Retry on the next refresh so unloaded item data can still resolve.
             local itemKey = loot._itemLink or loot.itemLink or loot.item
-            local warbound = itemKey and warboundByItem[itemKey]
-            if warbound == nil then
-                warbound = LV.Loot and LV.Loot.IsWarboundRow and LV.Loot:IsWarboundRow(guildKey, loot) or false
+            local skipped = itemKey and skippedByItem[itemKey]
+            if skipped == nil then
+                skipped = LV.Loot and (LV.Loot:IsWarboundRow(guildKey, loot)
+                    or LV.Loot:IsLootItemExcluded(guildKey, loot)) or false
                 if itemKey then
-                    warboundByItem[itemKey] = warbound
+                    skippedByItem[itemKey] = skipped
                 end
             end
-            if not warbound then
+            -- Same rules as the Raid Details list, so the two counts agree.
+            if loot.src ~= "bonus" and not skipped then
                 local raidID = tostring(loot.sid)
                 lootByRaid[raidID] = (lootByRaid[raidID] or 0) + 1
             end
@@ -3063,10 +3168,10 @@ function LV.UI:RenderAttendanceHistory(parent, guildKey, record)
         { "Standby", 266, 50 },
         { "Late", 322, 36 },
         { "Out", 374, 34 },
-        { "MIA", 426, 38 },
-        { "Kills", 480, 38 },
-        { "Loot", 526, 38 },
-        { "Type", 574, 90 },
+        { "NoShow", 426, 52 },
+        { "Kills", 494, 38 },
+        { "Loot", 542, 38 },
+        { "Type", 590, 90 },
     }
     for _, header in ipairs(headers) do
         local label = LV.Widgets:Label(parent, string.upper(header[1]))
@@ -3155,11 +3260,11 @@ function LV.UI:RenderAttendanceHistory(parent, guildKey, record)
         cellText(self:MapCount(raid.late), 306, true)
         cellText(self:MapCount(raid.out), 358, true)
         cellText(self:MapCount(raid.noshow), 410, true)
-        cellText(#(raid.kills or {}), 464, true)
-        cellText(lootByRaid[tostring(row.id)] or 0, 510, true)
+        cellText(#(raid.kills or {}), 478, true)
+        cellText(lootByRaid[tostring(row.id)] or 0, 526, true)
         local raidType = LV.Widgets:Text(rowButton, active and "In progress"
-            or (raid.adhoc and "Ad hoc" or (raid.reason or "raid")))
-        raidType:SetPoint("LEFT", 558, 0)
+            or self:RaidTypeLabel(raid))
+        raidType:SetPoint("LEFT", 574, 0)
         raidType:SetPoint("RIGHT", -36, 0)
         raidType:SetWordWrap(false)
         raidType:SetTextColor(unpack(active and LV.Widgets.colors.accentBright or LV.Widgets.colors.textMuted))
@@ -3363,7 +3468,7 @@ function LV.UI:RenderAttendanceDetail(parent, guildKey, record)
     end
 
     local cardGap = 12
-    local cardHeight = 112
+    local cardHeight = 84
     local cardWidth = math.floor((availableWidth - cardGap) / 2)
     local raidInfo = LV.Widgets:Section(scrollContent, "Raid Information", cardHeight)
     raidInfo:SetPoint("TOPLEFT", 0, sectionY)
@@ -3377,14 +3482,15 @@ function LV.UI:RenderAttendanceDetail(parent, guildKey, record)
     zoneText:SetWidth(math.max(80, cardWidth - 136))
     zoneText:SetWordWrap(false)
     local bossLabel = LV.Widgets:Label(raidInfo, "Bosses Killed")
-    bossLabel:SetPoint("TOPLEFT", 12, -70)
+    bossLabel:SetPoint("TOPLEFT", 12, -60)
     bossLabel:SetWidth(105)
     local bossText = LV.Widgets:Text(raidInfo, #bosses > 0 and table.concat(bosses, ", ") or "None recorded")
-    bossText:SetPoint("TOPLEFT", 120, -70)
+    bossText:SetPoint("TOPLEFT", 120, -60)
     bossText:SetWidth(math.max(80, cardWidth - 136))
-    bossText:SetHeight(36)
     bossText:SetWordWrap(true)
     bossText:SetJustifyV("TOP")
+    cardHeight = math.max(cardHeight, 60 + math.ceil(tonumber(bossText:GetStringHeight()) or 0) + 8)
+    raidInfo:SetHeight(cardHeight)
 
     local details = LV.Widgets:Section(scrollContent, "Details", cardHeight)
     details:SetPoint("TOPLEFT", cardWidth + cardGap, sectionY)
@@ -3431,25 +3537,25 @@ function LV.UI:RenderAttendanceDetail(parent, guildKey, record)
             valueText:SetTextColor(valueColor.r, valueColor.g, valueColor.b, 1)
         end
     end
-    addDetailCell("Tag", self:RaidTeamName(guildKey, raid), detailPadding, -46, teamColor)
-    addDetailCell("Players", playerCount, rightColumnX, -46)
-    addDetailCell("Kills", #(raid.kills or {}), detailPadding, -78)
-    addDetailCell("Loot", #lootRows, rightColumnX, -78)
-    sectionY = sectionY - cardHeight - 12
+    addDetailCell("Tag", self:RaidTeamName(guildKey, raid), detailPadding, -38, teamColor)
+    addDetailCell("Players", playerCount, rightColumnX, -38)
+    addDetailCell("Kills", #(raid.kills or {}), detailPadding, -60)
+    addDetailCell("Loot", #lootRows, rightColumnX, -60)
+    sectionY = sectionY - cardHeight - 8
+    local emptyLabels = {}
 
     for _, definition in ipairs(sections) do
         local label, statusKey, statusMap = definition[1], definition[2], definition[3]
         local names = self:AttendanceNames(guildKey, statusMap)
-        local rowCount = math.max(1, math.ceil(#names / columnCount))
-        local sectionHeight = 38 + (rowCount * 26) + 6
-        local section = LV.Widgets:Section(scrollContent, label .. " (" .. tostring(#names) .. ")", sectionHeight)
-        section:SetPoint("TOPLEFT", 0, sectionY)
-        section:SetPoint("RIGHT", 0, 0)
-
+        local sectionHeight = 0
+        local section
         if #names == 0 then
-            local empty = LV.Widgets:Text(section, "No players")
-            empty:SetPoint("TOPLEFT", 8, -40)
-            empty:SetTextColor(unpack(LV.Widgets.colors.muted))
+            emptyLabels[#emptyLabels + 1] = label .. " (0)"
+        else
+            sectionHeight = 34 + (math.ceil(#names / columnCount) * 24)
+            section = LV.Widgets:Section(scrollContent, label .. " (" .. tostring(#names) .. ")", sectionHeight)
+            section:SetPoint("TOPLEFT", 0, sectionY)
+            section:SetPoint("RIGHT", 0, 0)
         end
 
         for index, entry in ipairs(names) do
@@ -3477,7 +3583,7 @@ function LV.UI:RenderAttendanceDetail(parent, guildKey, record)
                 cellWidth - 8, row, function()
                     self:ShowPlayerDetailForName(guildKey, entryID)
                 end, rosterIcon, editMode and 30 or 7)
-            cell:SetPoint("TOPLEFT", 4 + (column * cellWidth), -36 - (row * 26))
+            cell:SetPoint("TOPLEFT", 4 + (column * cellWidth), -34 - (row * 24))
             if rosterTooltip then
                 LV.Widgets:SetTooltip(cell, rosterTooltip)
             end
@@ -3493,7 +3599,17 @@ function LV.UI:RenderAttendanceDetail(parent, guildKey, record)
             end
         end
 
-        sectionY = sectionY - sectionHeight - 12
+        if section then
+            sectionY = sectionY - sectionHeight - 4
+        end
+    end
+
+    -- Groups without players share one line instead of a block each.
+    if #emptyLabels > 0 then
+        local emptyLine = LV.Widgets:Text(scrollContent, table.concat(emptyLabels, "     "))
+        emptyLine:SetPoint("TOPLEFT", 4, sectionY - 8)
+        emptyLine:SetTextColor(unpack(LV.Widgets.colors.muted))
+        sectionY = sectionY - 28
     end
 
     local lootRowHeight = 24
@@ -3535,7 +3651,7 @@ function LV.UI:RenderAttendanceDetail(parent, guildKey, record)
             self:CreateHistoryItemButton(lootSection, guildKey, lootRow, itemX, rowY, itemWidth, true)
 
             local source = LV.Widgets:Text(lootSection, self:LootBossDifficultyDisplay(guildKey, lootRow))
-            source:SetPoint("TOPLEFT", sourceX, rowY)
+            source:SetPoint("TOPLEFT", sourceX, rowY - 2)
             source:SetWidth(sourceWidth)
             source:SetWordWrap(false)
             source:SetTextColor(unpack(LV.Widgets.colors.text))
@@ -3710,15 +3826,49 @@ function LV.UI:ClearMeterDetail()
     wipe(frame._lvChildren)
 end
 
-function LV.UI:DrawMeterDetailLegend(frame, label, color, x, y)
-    local swatch = self:TrackMeterDetail(CreateFrame("Frame", nil, frame, "BackdropTemplate"))
-    swatch:SetPoint("TOPLEFT", x, y)
+-- Legend entries double as filters for the raid night list.
+function LV.UI:DrawMeterDetailLegend(frame, label, status, x, y, onChanged)
+    local color = detailStatusColors[status]
+    local hidden = self.meterDetailHidden and self.meterDetailHidden[status]
+    local button = self:TrackMeterDetail(CreateFrame("Button", nil, frame))
+    button:SetPoint("TOPLEFT", x, y + 4)
+    button:SetAlpha(hidden and 0.35 or 1)
+    local swatch = CreateFrame("Frame", nil, button, "BackdropTemplate")
+    swatch:SetPoint("LEFT")
     swatch:SetSize(12, 12)
-    LV.Widgets:ApplyBackdrop(swatch, color, color)
+    LV.Widgets:ApplyBackdrop(swatch, color, color == detailStatusColors.empty and LV.Widgets.colors.textMuted or color)
 
-    local text = self:TrackMeterDetail(LV.Widgets:Text(frame, label))
+    local text = LV.Widgets:Text(button, label)
     text:SetPoint("LEFT", swatch, "RIGHT", 6, 0)
     text:SetTextColor(unpack(LV.Widgets.colors.muted))
+    button:SetSize(18 + math.ceil(tonumber(text:GetStringWidth()) or 60), 20)
+    button:SetScript("OnEnter", function()
+        text:SetTextColor(unpack(LV.Widgets.colors.text))
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText((hidden and "Show " or "Hide ") .. label .. " nights")
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        text:SetTextColor(unpack(LV.Widgets.colors.muted))
+        GameTooltip:Hide()
+    end)
+    button:SetScript("OnClick", function()
+        GameTooltip:Hide()
+        self.meterDetailHidden = self.meterDetailHidden or {}
+        self.meterDetailHidden[status] = not hidden or nil
+        onChanged()
+    end)
+end
+
+function LV.UI:VisibleMeterNights(row)
+    local visible = {}
+    for _, night in ipairs(row.nights or {}) do
+        local status = night.status == "bench" and "here" or night.status or "empty"
+        if not (self.meterDetailHidden and self.meterDetailHidden[status]) then
+            visible[#visible + 1] = night
+        end
+    end
+    return visible
 end
 
 function LV.UI:RefreshMeterDetail(guildKey, playerID)
@@ -3751,6 +3901,8 @@ function LV.UI:ShowPlayerDetailForName(guildKey, nameID, teamID)
         or (cfg and cfg.selectedTeam)
         or ((cfg and cfg.teams and cfg.teams[1]) and cfg.teams[1].id)
         or "main"
+    -- An alt's nights count toward its main, so show the main's attendance for it.
+    local attendanceID = self:AttendanceRollupID(guildKey, playerID) or playerID
     local searches = {
         { range = self.meterRange or "months:3", team = self.meterTeamID or "all" },
         { range = "all", team = "all" },
@@ -3759,8 +3911,14 @@ function LV.UI:ShowPlayerDetailForName(guildKey, nameID, teamID)
     for _, search in ipairs(searches) do
         local rows, _, raidCount = self:AttendanceMeterRows(guildKey, record, search.range, search.team, true)
         for _, row in ipairs(rows) do
-            if tonumber(row.id) == tonumber(playerID) then
-                self.meterDetailOffset = 0
+            if tonumber(row.id) == tonumber(attendanceID) then
+                if tonumber(attendanceID) ~= tonumber(playerID) then
+                    local altFullName = LV.Store:DictionaryValue(guildKey, "n", playerID)
+                    row.attendanceMain = row.name
+                    row.id = playerID
+                    row.fullName = altFullName
+                    row.name = LV.Util:ShortName(altFullName)
+                end
                 self:ShowMeterPlayerDetail(guildKey, row, raidCount)
                 return
             end
@@ -3769,7 +3927,6 @@ function LV.UI:ShowPlayerDetailForName(guildKey, nameID, teamID)
 
     local fullName = LV.Store:DictionaryValue(guildKey, "n", playerID)
     if fullName ~= "" then
-        self.meterDetailOffset = 0
         self:ShowMeterPlayerDetail(guildKey, {
             id = playerID,
             fullName = fullName,
@@ -3837,16 +3994,14 @@ function LV.UI:MeterDetailMainCandidates(guildKey, playerID)
 end
 
 function LV.UI:RenderMeterDetailAlts(frame, guildKey, row, headingY)
-    self:DrawMeterDetailHeading(frame, "Alts", headingY)
-
     local alts = self:AltRowsForMain(guildKey, row.id)
     local contentY = headingY - 28
     if #alts == 0 then
-        local empty = self:TrackMeterDetail(LV.Widgets:Text(frame, "None"))
-        empty:SetTextColor(unpack(LV.Widgets.colors.muted))
-        empty:SetPoint("TOPLEFT", 24, contentY)
-        return contentY - 34
+        -- One line is enough, which leaves more room for the raid nights.
+        self:DrawMeterDetailHeading(frame, "Alts: None", headingY)
+        return headingY - 28
     end
+    self:DrawMeterDetailHeading(frame, "Alts", headingY)
 
     local startX = 24
     for index, alt in ipairs(alts) do
@@ -3870,43 +4025,25 @@ function LV.UI:RenderMeterDetailAlts(frame, guildKey, row, headingY)
 end
 
 function LV.UI:RenderMeterDetailGrid(frame, guildKey, row, raidCount, titleY)
-    local nights = row.nights or {}
-    self.meterDetailOffset = tonumber(self.meterDetailOffset) or 0
-    if self.meterDetailOffset >= #nights then
-        self.meterDetailOffset = math.max(0, #nights - METER_DETAIL_PAGE_SIZE)
+    local nights = self:VisibleMeterNights(row)
+    if #nights == 0 and #(row.nights or {}) > 0 then
+        local empty = self:TrackMeterDetail(LV.Widgets:Text(frame, "No raid nights match. Click a faded type above to show it again."))
+        empty:SetPoint("TOPLEFT", 24, titleY - 30)
+        empty:SetTextColor(unpack(LV.Widgets.colors.muted))
     end
+    local scroll, content = LV.Widgets:ScrollFrame(frame)
+    self:TrackMeterDetail(scroll)
+    scroll:SetPoint("TOPLEFT", 20, titleY - 24)
+    scroll:SetPoint("BOTTOMRIGHT", -36, 16)
+    content:SetHeight(math.max(1, #nights * 30 + 2))
 
-    local newer = self:TrackMeterDetail(LV.Widgets:Button(frame, "<", 26, 22, function()
-        self.meterDetailOffset = math.max(0, (self.meterDetailOffset or 0) - METER_DETAIL_PAGE_SIZE)
-        self:ShowMeterPlayerDetail(guildKey, row, raidCount)
-    end))
-    newer:SetPoint("TOPRIGHT", -70, titleY + 2)
-
-    local older = self:TrackMeterDetail(LV.Widgets:Button(frame, ">", 26, 22, function()
-        self.meterDetailOffset = math.min(math.max(0, #nights - METER_DETAIL_PAGE_SIZE), (self.meterDetailOffset or 0) + METER_DETAIL_PAGE_SIZE)
-        self:ShowMeterPlayerDetail(guildKey, row, raidCount)
-    end))
-    older:SetPoint("LEFT", newer, "RIGHT", 6, 0)
-
-    if self.meterDetailOffset <= 0 then
-        newer:Hide()
-    end
-    if self.meterDetailOffset >= math.max(0, #nights - METER_DETAIL_PAGE_SIZE) then
-        older:Hide()
-    end
-
-    local startX = 28
-    local startY = titleY - 30
-    for index = self.meterDetailOffset + 1, math.min(#nights, self.meterDetailOffset + METER_DETAIL_PAGE_SIZE) do
-        local night = nights[index]
-        local rowIndex = index - self.meterDetailOffset - 1
-        local y = startY - (rowIndex * 30)
+    for index, night in ipairs(nights) do
         local status = night.status or "empty"
         local color = detailStatusColors[status] or detailStatusColors.empty
         local teamColor = self:RaidTeamColor(guildKey, night.raid)
 
-        local rowButton = self:TrackMeterDetail(CreateFrame("Button", nil, frame, "BackdropTemplate"))
-        rowButton:SetPoint("TOPLEFT", startX - 4, y + 4)
+        local rowButton = CreateFrame("Button", nil, content, "BackdropTemplate")
+        rowButton:SetPoint("TOPLEFT", 4, -2 - (index - 1) * 30)
         rowButton:SetSize(620, 26)
         LV.Widgets:ApplyBackdrop(rowButton, LV.Widgets.colors.panel, LV.Widgets.colors.border)
         self:DrawTeamAccent(rowButton, guildKey, night.raid)
@@ -3929,24 +4066,94 @@ function LV.UI:RenderMeterDetailGrid(frame, guildKey, row, raidCount, titleY)
             GameTooltip:Hide()
         end)
 
-        local square = self:TrackMeterDetail(CreateFrame("Frame", nil, rowButton, "BackdropTemplate"))
+        local square = CreateFrame("Frame", nil, rowButton, "BackdropTemplate")
         square:SetPoint("LEFT", 16, 0)
         square:SetSize(16, 16)
-        LV.Widgets:ApplyBackdrop(square, color, LV.Widgets.colors.border)
+        LV.Widgets:ApplyBackdrop(square, color,
+            color == detailStatusColors.empty and LV.Widgets.colors.textMuted or LV.Widgets.colors.border)
 
         local actorText = ""
         if night.actorName and night.actorName ~= "" and night.actorName ~= row.name then
             actorText = " (as " .. night.actorName .. ")"
         end
-        local text = self:TrackMeterDetail(LV.Widgets:Text(rowButton,
-            date("%m/%d/%Y %H:%M", tonumber(night.raid.st) or 0)
-            .. actorText
-        ))
+        local text = LV.Widgets:Text(rowButton,
+            date("%m/%d/%Y %H:%M", tonumber(night.raid.st) or 0) .. actorText)
         text:SetPoint("LEFT", square, "RIGHT", 10, 0)
         text:SetWidth(570)
         text:SetWordWrap(false)
         text:SetTextColor(teamColor.r, teamColor.g, teamColor.b, 1)
     end
+end
+
+-- Over 85% is green, 70-85% yellow, anything lower red.
+local function attendanceColor(percent)
+    return percent > 85 and meterColors.here or percent >= 70 and meterColors.late or meterColors.noshow
+end
+
+-- Share of eligible raids per status, with a green-to-red color for how good it is.
+function LV.UI:MeterDetailStats(row, raidCount)
+    local eligible = tonumber(row.eligibleRaids) or tonumber(raidCount) or 0
+    local function stat(label, count, highIsGood)
+        count = tonumber(count) or 0
+        if eligible <= 0 then
+            return { value = "-", label = label, count = count, eligible = 0, color = LV.Widgets.colors.textMuted }
+        end
+        local percent = math.floor((count / eligible * 100) + 0.5)
+        local color
+        if highIsGood then
+            color = attendanceColor(percent)
+        else
+            color = count == 0 and meterColors.here or percent <= 10 and meterColors.late
+                or percent <= 25 and meterColors.out or meterColors.noshow
+        end
+        return { value = percent .. "%", label = label, count = count, eligible = eligible, color = color }
+    end
+    return {
+        stat("Attend", row.attended, true),
+        stat("Here", row.here, true),
+        stat("Late", row.late),
+        stat("Out", row.out),
+        stat("NoShow", row.noshow),
+    }
+end
+
+-- Returns the width used, so the player's name can stop short of the boxes.
+function LV.UI:DrawMeterDetailStats(frame, row, raidCount)
+    local stats = self:MeterDetailStats(row, raidCount)
+    local offset = 0
+    for index = #stats, 1, -1 do
+        local stat = stats[index]
+        local cell = self:TrackMeterDetail(CreateFrame("Frame", nil, frame, "BackdropTemplate"))
+        LV.Widgets:ApplyBackdrop(cell, LV.Widgets.colors.canvasAlt, LV.Widgets.colors.border)
+        local value = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        value:SetPoint("TOPLEFT", 10, -5)
+        value:SetText(stat.value)
+        value:SetTextColor(unpack(stat.color))
+        local label = cell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        label:SetPoint("BOTTOMLEFT", 10, 6)
+        label:SetText(string.upper(stat.label))
+        label:SetTextColor(unpack(LV.Widgets.colors.textMuted))
+        local bar = cell:CreateTexture(nil, "ARTWORK")
+        bar:SetColorTexture(unpack(stat.color))
+        bar:SetPoint("BOTTOMLEFT", 1, 1)
+        bar:SetPoint("BOTTOMRIGHT", -1, 1)
+        bar:SetHeight(2)
+        local width = math.ceil(math.max(tonumber(value:GetStringWidth()) or 0,
+            tonumber(label:GetStringWidth()) or 0)) + 20
+        cell:SetSize(width, 42)
+        cell:SetPoint("TOPRIGHT", -52 - offset, -12)
+        cell:EnableMouse(true)
+        cell:SetScript("OnEnter", function()
+            GameTooltip:SetOwner(cell, "ANCHOR_BOTTOM")
+            GameTooltip:SetText((stat.label == "Attend" and "Attended (Here, Standby or Late)"
+                or stat.label == "Here" and "Here or Standby" or stat.label)
+                .. ": " .. stat.count .. " of " .. stat.eligible .. " eligible raids")
+            GameTooltip:Show()
+        end)
+        cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        offset = offset + width + 4
+    end
+    return offset
 end
 
 function LV.UI:ShowMeterPlayerDetail(guildKey, row, raidCount)
@@ -4005,6 +4212,8 @@ function LV.UI:ShowMeterPlayerDetail(guildKey, row, raidCount)
     local title = self:TrackMeterDetail(LV.Widgets:Text(frame,
         detailFullName ~= "" and detailFullName or row.name, "large"))
     title:SetPoint("TOPLEFT", 22, -18)
+    title:SetWidth(math.max(120, 700 - 22 - 52 - 12 - self:DrawMeterDetailStats(frame, row, raidCount)))
+    title:SetWordWrap(false)
     self:SetNameClassColor(title, guildKey, row.id)
 
     local close = self:TrackMeterDetail(LV.Widgets:Button(frame, "X", 30, 26, function()
@@ -4215,19 +4424,31 @@ function LV.UI:ShowMeterPlayerDetail(guildKey, row, raidCount)
     local eligibleRaids = tonumber(row.eligibleRaids) or raidCount
     local percent = self:MeterAttendancePercent(row, raidCount)
     local summary = self:TrackMeterDetail(LV.Widgets:Text(frame, tostring(percent) .. "% attendance  "
-        .. tostring(row.attended or 0) .. "/" .. tostring(eligibleRaids) .. " eligible raids attended"))
+        .. tostring(row.attended or 0) .. "/" .. tostring(eligibleRaids) .. " eligible raids attended"
+        .. (row.attendanceMain and ("  (counted with main, " .. row.attendanceMain .. ")") or "")))
     summary:SetTextColor(unpack(LV.Widgets.colors.muted))
     summary:SetPoint("TOPLEFT", 24, attendanceHeadingY - 28)
 
     local legendY = attendanceHeadingY - 58
-    self:DrawMeterDetailLegend(frame, "Here / Standby", detailStatusColors.here, 24, legendY)
-    self:DrawMeterDetailLegend(frame, "Late", detailStatusColors.late, 150, legendY)
-    self:DrawMeterDetailLegend(frame, "Out", detailStatusColors.out, 218, legendY)
-    self:DrawMeterDetailLegend(frame, "NoShow", detailStatusColors.noshow, 280, legendY)
-    self:DrawMeterDetailLegend(frame, "Not marked", detailStatusColors.empty, 380, legendY)
-    self:DrawMeterDetailLegend(frame, "Not Yet Joined", detailStatusColors.prejoin, 490, legendY)
+    local function redraw()
+        self:ShowMeterPlayerDetail(guildKey, row, raidCount)
+    end
+    self:DrawMeterDetailLegend(frame, "Here / Standby", "here", 24, legendY, redraw)
+    self:DrawMeterDetailLegend(frame, "Late", "late", 150, legendY, redraw)
+    self:DrawMeterDetailLegend(frame, "Out", "out", 218, legendY, redraw)
+    self:DrawMeterDetailLegend(frame, "NoShow", "noshow", 280, legendY, redraw)
+    self:DrawMeterDetailLegend(frame, "Not Yet Joined", "prejoin", 380, legendY, redraw)
+    -- Only shown when some nights have no status.
+    for _, night in ipairs(row.nights or {}) do
+        if night.status == "empty" then
+            self:DrawMeterDetailLegend(frame, "Not marked", "empty", 520, legendY, redraw)
+            break
+        end
+    end
 
-    local nightsTitle = self:TrackMeterDetail(LV.Widgets:Label(frame, "Raid Nights - Newest First"))
+    local nightsTitle = self:TrackMeterDetail(LV.Widgets:Label(frame, "Raid Nights - Newest First"
+        .. (next(self.meterDetailHidden or {}) and ("  (" .. #self:VisibleMeterNights(row) .. " of "
+            .. #(row.nights or {}) .. ")") or "")))
     local nightsTitleY = attendanceHeadingY - 94
     nightsTitle:SetPoint("TOPLEFT", 24, nightsTitleY)
 
@@ -4404,7 +4625,6 @@ function LV.UI:RenderAttendanceMeter()
                 rowBackground:SetColorTexture(unpack(LV.Widgets:RowColor(rowIndex)))
             end)
             nameButton:SetScript("OnClick", function()
-                self.meterDetailOffset = 0
                 self:ShowMeterPlayerDetail(guildInfo.key, meterRow, raidCount)
             end)
 
@@ -4423,7 +4643,7 @@ function LV.UI:RenderAttendanceMeter()
             percentText:SetWidth(percentWidth)
             percentText:SetJustifyH("RIGHT")
             percentText:SetWordWrap(false)
-            percentText:SetTextColor(unpack(percent < 90 and meterColors.late or LV.Widgets.colors.text))
+            percentText:SetTextColor(unpack(eligible > 0 and attendanceColor(percent) or LV.Widgets.colors.textMuted))
 
             y = y - 28
         end
@@ -4474,7 +4694,7 @@ function LV.UI:LootItemDisplay(guildKey, row)
             itemName = result[2]
             itemLink = result[3]
             itemQuality = result[4]
-            itemIcon = result[10]
+            itemIcon = result[11]
         end
     end
 
@@ -4485,7 +4705,7 @@ function LV.UI:LootItemDisplay(guildKey, row)
             itemName = result[2]
             itemLink = result[3]
             itemQuality = result[4]
-            itemIcon = result[10]
+            itemIcon = result[11]
         end
     end
 
@@ -4816,6 +5036,34 @@ function LV.UI:LootBossDisplay(guildKey, row)
         end
     end
 
+    if (tonumber(row.e) or 0) ~= 0 or row.src == "bonus" then
+        return ""
+    end
+    if row.src == "boss" or row.src == "trash" then
+        -- The game reported this drop without a boss fight.
+        return "Trash"
+    end
+    if row.src ~= "roll" then
+        return ""
+    end
+
+    -- Roll wins arrive without a boss. Use the boss killed just before, but only
+    -- if the same item is already known to drop from it.
+    local lastKill
+    for _, kill in ipairs(type(raid) == "table" and raid.kills or {}) do
+        local age = (tonumber(row.ts) or 0) - (tonumber(kill.ts) or 0)
+        if age >= 0 and age <= 600 and (not lastKill or (tonumber(kill.ts) or 0) > (tonumber(lastKill.ts) or 0)) then
+            lastKill = kill
+        end
+    end
+    if lastKill and (tonumber(row.itemID) or 0) > 0 then
+        for _, other in ipairs(record.l or {}) do
+            if type(other) == "table" and tonumber(other.itemID) == tonumber(row.itemID)
+                and (tonumber(other.e) or 0) ~= 0 and tonumber(other.e) == tonumber(lastKill.e) then
+                return LV.Store:DictionaryValue(guildKey, "s", lastKill.b)
+            end
+        end
+    end
     return ""
 end
 
@@ -5364,6 +5612,59 @@ function LV.UI:AddLootBreakdownTooltip(guildKey, row, includeHeader)
     end
 end
 
+-- Item names the game has not loaded yet show as "Item 12345". Remember those
+-- buttons and fill them in when the game sends the item.
+function LV.UI:UpdateItemWhenLoaded(button, width, itemID, getDisplay)
+    itemID = tonumber(itemID) or 0
+    local getter = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    if itemID <= 0 or type(getter) ~= "function" then
+        return
+    end
+    local ok, loadedName = pcall(getter, itemID)
+    if ok and loadedName then
+        return
+    end
+    self.pendingItemButtons = self.pendingItemButtons or {}
+    local pending = self.pendingItemButtons[itemID] or {}
+    self.pendingItemButtons[itemID] = pending
+    for other in pairs(pending) do
+        if not other:IsVisible() then
+            pending[other] = nil
+        end
+    end
+    pending[button] = function()
+        local itemName, qualityColor, itemIcon = getDisplay()
+        if itemIcon and not button.icon then
+            button.icon = button:CreateTexture(nil, "ARTWORK")
+            button.icon:SetPoint("LEFT")
+            button.icon:SetSize(16, 16)
+        end
+        if itemIcon then
+            button.icon:SetTexture(itemIcon)
+            button.text:ClearAllPoints()
+            button.text:SetPoint("LEFT", 20, 0)
+            button.text:SetWidth(math.max(20, width - 20))
+        end
+        button.text:SetText(itemName)
+        if qualityColor then
+            button.text:SetTextColor(qualityColor.r, qualityColor.g, qualityColor.b, 1)
+        end
+    end
+end
+
+function LV.UI:ItemLoaded(itemID)
+    local pending = self.pendingItemButtons and self.pendingItemButtons[tonumber(itemID) or 0]
+    if not pending then
+        return
+    end
+    self.pendingItemButtons[tonumber(itemID)] = nil
+    for button, update in pairs(pending) do
+        if button:IsVisible() then
+            update()
+        end
+    end
+end
+
 function LV.UI:CreateHistoryItemButton(parent, guildKey, row, x, y, width, nativeScroll)
     local itemName, itemLink, qualityColor, itemIcon = self:LootItemDisplay(guildKey, row)
     local button = CreateFrame("Button", nil, parent)
@@ -5384,6 +5685,10 @@ function LV.UI:CreateHistoryItemButton(parent, guildKey, row, x, y, width, nativ
     if qualityColor then
         button.text:SetTextColor(qualityColor.r, qualityColor.g, qualityColor.b, 1)
     end
+    self:UpdateItemWhenLoaded(button, width, tonumber(row and row.itemID), function()
+        itemName, itemLink, qualityColor, itemIcon = self:LootItemDisplay(guildKey, row)
+        return itemName, qualityColor, itemIcon
+    end)
     button:SetScript("OnEnter", function()
         if itemLink or self:LootBreakdownCount(row) > 0 then
             GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
@@ -5908,10 +6213,10 @@ function LV.UI:RenderTierHistory(parent, guildKey, seasonFilter, typeFilter)
         return
     end
 
-    self:CreateHistoryColumnHeader(parent, "Date", 24, 76)
-    self:CreateHistoryColumnHeader(parent, "Player", 110, 94)
-    self:CreateHistoryColumnHeader(parent, "Slot", 214, 68)
-    self:CreateHistoryColumnHeader(parent, "Token", 292, 244)
+    self:CreateHistoryColumnHeader(parent, "Date", 24, 96)
+    self:CreateHistoryColumnHeader(parent, "Player", 128, 94)
+    self:CreateHistoryColumnHeader(parent, "Slot", 230, 68)
+    self:CreateHistoryColumnHeader(parent, "Token", 306, 230)
     self:CreateHistoryColumnHeader(parent, "Difficulty", 546, 88)
     self:CreateHistoryColumnHeader(parent, "Roll", 644, 60, "CENTER")
 
@@ -5948,19 +6253,19 @@ function LV.UI:RenderTierHistory(parent, guildKey, seasonFilter, typeFilter)
 
                 local dateText = LV.Widgets:Text(scrollContent, date("%m/%d %H:%M", row.ts or 0))
                 dateText:SetPoint("TOPLEFT", 12, y)
-                dateText:SetWidth(76)
+                dateText:SetWidth(96)
                 dateText:SetWordWrap(false)
                 dateText:SetTextColor(unpack(LV.Widgets.colors.text))
 
-                self:CreateHistoryNameButton(scrollContent, guildKey, row.p, 98, y, 94, true)
+                self:CreateHistoryNameButton(scrollContent, guildKey, row.p, 116, y, 94, true)
 
                 local slot = LV.Widgets:Text(scrollContent, entry.token.slot)
-                slot:SetPoint("TOPLEFT", 202, y)
+                slot:SetPoint("TOPLEFT", 218, y)
                 slot:SetWidth(68)
                 slot:SetWordWrap(false)
                 slot:SetTextColor(unpack(LV.Widgets.colors.text))
 
-                self:CreateHistoryItemButton(scrollContent, guildKey, row, 280, y, 244, true)
+                self:CreateHistoryItemButton(scrollContent, guildKey, row, 294, y, 230, true)
 
                 local difficulty = LV.Widgets:Text(scrollContent, self:LootDifficultyDisplay(guildKey, row))
                 difficulty:SetPoint("TOPLEFT", 534, y)
@@ -6196,7 +6501,10 @@ function LV.UI:RenderTradeRows(parent, guildKey)
     scrollContent:SetHeight(math.max(1, -y + 4))
 end
 
-LV:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
+LV:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+    if LV.UI and LV.UI.ItemLoaded then
+        LV.UI:ItemLoaded(itemID)
+    end
     if LV.UI and LV.UI.frame and LV.UI.frame:IsShown() and LV.UI.currentTab == "history" then
         LV.UI:Refresh()
     end

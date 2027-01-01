@@ -27,3 +27,4 @@ lua.execute((ROOT / "Docs" / "Tests" / "RosterSync.lua").read_text(encoding="utf
 lua.execute((ROOT / "Docs" / "Tests" / "RosterTransfer.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "Migration.lua").read_text(encoding="utf-8"))
 lua.execute((ROOT / "Docs" / "Tests" / "Season3Rebrand.lua").read_text(encoding="utf-8"))
+lua.execute((ROOT / "Docs" / "Tests" / "RaidHistoryFixes.lua").read_text(encoding="utf-8"))

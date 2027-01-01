@@ -3,7 +3,7 @@
 ## Group: PopLoot
 ## Notes: Guild-scoped raid attendance, loot, and trade tracking.
 ## Author: PopLoot
-## Version: 12.2.1
+## Version: 12.2.2
 ## X-Curse-Project-ID: 1635786
 ## SavedVariables: PopLootDB
 

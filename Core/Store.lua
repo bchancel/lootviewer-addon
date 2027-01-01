@@ -12,8 +12,12 @@ end
 
 local DEFAULT_TEAM_COLOR = { r = 0.1725, g = 0.5569, b = 0.8275, a = 0.8 }
 local TEAM_ROSTER_TYPES = { raider = true, trial = true, helper = true, social = true }
+-- Who gets a NoShow for a missed raid, stored on the team as "raider,trial" or "none".
+local NO_SHOW_TYPES = { "raider", "trial", "helper", "social" }
+local DEFAULT_NO_SHOW = "raider,trial"
 local TEAM_ROSTER_ROLES = { tank = true, healer = true, melee = true, ranged = true }
 local PLAYER_ALIAS_MIGRATION_VERSION = 1
+local PLACEHOLDER_MIGRATION_VERSION = 1
 local GLOBAL_PUG_TEAM = {
     id = "pugs",
     name = "Pugs",
@@ -316,6 +320,35 @@ function LV.Store:RepairSyntheticPlayerAliases(record)
     return repaired, removed
 end
 
+-- Earlier versions could record a player the game had not loaded yet as "Unknown".
+-- Takes that entry out of attendance and kills; loot and trades are left alone.
+function LV.Store:RemovePlaceholderPlayers(record)
+    record.mig = type(record.mig) == "table" and record.mig or {}
+    if (tonumber(record.mig.unknown) or 0) >= PLACEHOLDER_MIGRATION_VERSION then
+        return
+    end
+    for nameID, fullName in ipairs((record.d and record.d.n) or {}) do
+        if LV.Util:IsPlaceholderName(fullName) then
+            record.gr[nameID] = nil
+            for _, raid in pairs(record.r or {}) do
+                if type(raid) == "table" then
+                    for _, map in ipairs({ raid.p or {}, raid.b or {}, raid.late or {}, raid.out or {}, raid.noshow or {} }) do
+                        map[nameID] = nil
+                    end
+                    for _, kill in ipairs(raid.kills or {}) do
+                        if type(kill) == "table" then
+                            for _, list in ipairs({ kill.p or {}, kill.bench or {}, kill.late or {}, kill.out or {}, kill.noshow or {} }) do
+                                removePlayerFromArray(list, nameID)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    record.mig.unknown = PLACEHOLDER_MIGRATION_VERSION
+end
+
 function LV.Store:Initialize()
     local db = LV.Migration:OpenDatabase()
 
@@ -462,6 +495,7 @@ function LV.Store:GuildRecord(guildKey, dictionaryOnly)
     self:NormalizeTeams(record)
     local repairedAliases, removedAliases = self:RepairSyntheticPlayerAliases(record)
     self:NormalizeHistoricalRaidTimes(record)
+    self:RemovePlaceholderPlayers(record)
 
     self:EnsureReverseMaps(guildKey, record, true)
     self.runtime.dictionaryRecords[guildKey] = record
@@ -577,6 +611,7 @@ function LV.Store:NormalizeTeams(record)
             end
         end
         team.excludeSync = team.excludeSync == true or tonumber(team.excludeSync) == 1
+        team.ns = self:NormalizeNoShowTypes(team.ns)
         team.color = self:NormalizeTeamColor(team.color)
         local roster = type(team.ro) == "table" and team.ro or {}
         local normalizedRoster = {}
@@ -604,6 +639,16 @@ function LV.Store:NormalizeTeams(record)
             roster[nameID] = assignment
         end
         team.ro = roster
+        local removed = {}
+        for rawNameID, entry in pairs(type(team.rx) == "table" and team.rx or {}) do
+            local nameID = tonumber(rawNameID)
+            if nameID and type(entry) == "table" and tonumber(entry.at) and not roster[nameID]
+                and type(record.d) == "table" and type(record.d.n) == "table"
+                and LV.Util:Trim(record.d.n[nameID]) ~= "" then
+                removed[nameID] = { at = tonumber(entry.at), t = TEAM_ROSTER_TYPES[entry.t] and entry.t or "raider" }
+            end
+        end
+        team.rx = next(removed) and removed or nil
     end
 
     if type(cfg.schedules) == "table" and #cfg.schedules > 0 and not cfg._teamsMigrated then
@@ -629,8 +674,36 @@ function LV.Store:TeamRoster(guildKey, teamID)
     return team.ro, team
 end
 
+-- Remember when someone came off a roster: raids they missed before then still
+-- count, later ones do not.
+function LV.Store:MarkRosterRemoval(team, nameID, assignment)
+    team.rx = type(team.rx) == "table" and team.rx or {}
+    team.rx[nameID] = {
+        at = LV.Util:Now(),
+        t = type(assignment) == "table" and assignment.t or "raider",
+    }
+end
+
+-- Empties a roster that is about to be replaced. Call the returned function once
+-- the new players are in, to note who was dropped.
+function LV.Store:ReplaceTeamRoster(guildKey, teamID)
+    local roster, team = self:TeamRoster(guildKey, teamID)
+    local previous = {}
+    for nameID, assignment in pairs(roster) do
+        previous[nameID] = assignment
+    end
+    wipe(roster)
+    return function()
+        for nameID, assignment in pairs(previous) do
+            if not team.ro[nameID] then
+                self:MarkRosterRemoval(team, nameID, assignment)
+            end
+        end
+    end
+end
+
 function LV.Store:SetTeamRosterPlayer(guildKey, teamID, nameID, rosterType, primaryRole, secondaryRole)
-    local roster = self:TeamRoster(guildKey, teamID)
+    local roster, team = self:TeamRoster(guildKey, teamID)
     nameID = tonumber(nameID)
     if not roster or not nameID or self:DictionaryValue(guildKey, "n", nameID) == "" then
         return nil
@@ -652,6 +725,9 @@ function LV.Store:SetTeamRosterPlayer(guildKey, teamID, nameID, rosterType, prim
         assignment = {}
         roster[nameID] = assignment
     end
+    if type(team.rx) == "table" then
+        team.rx[nameID] = nil
+    end
     assignment.t = rosterType
     assignment.p = primaryRole
     assignment.s = secondaryRole
@@ -659,11 +735,12 @@ function LV.Store:SetTeamRosterPlayer(guildKey, teamID, nameID, rosterType, prim
 end
 
 function LV.Store:RemoveTeamRosterPlayer(guildKey, teamID, nameID)
-    local roster = self:TeamRoster(guildKey, teamID)
+    local roster, team = self:TeamRoster(guildKey, teamID)
     nameID = tonumber(nameID)
     if not roster or not nameID or roster[nameID] == nil then
         return false
     end
+    self:MarkRosterRemoval(team, nameID, roster[nameID])
     roster[nameID] = nil
     return true
 end
@@ -684,6 +761,50 @@ function LV.Store:GetTeamByID(recordOrCfg, teamID)
     end
 
     return nil
+end
+
+-- Returns nil for the default so untouched teams store nothing extra.
+function LV.Store:NormalizeNoShowTypes(value)
+    if type(value) ~= "string" or value == "" then
+        return nil
+    end
+    local wanted = {}
+    for key in value:gmatch("[^,%s]+") do
+        wanted[key] = true
+    end
+    local kept = {}
+    for _, key in ipairs(NO_SHOW_TYPES) do
+        if wanted[key] then
+            kept[#kept + 1] = key
+        end
+    end
+    if #kept == 0 then
+        return wanted.none and "none" or nil
+    end
+    local text = table.concat(kept, ",")
+    return text ~= DEFAULT_NO_SHOW and text or nil
+end
+
+function LV.Store:NoShowTypes(team)
+    local selected = {}
+    if type(team) == "table" and not self:IsGlobalPugTeam(team) then
+        for key in (self:NormalizeNoShowTypes(team.ns) or DEFAULT_NO_SHOW):gmatch("[^,]+") do
+            if key ~= "none" then
+                selected[key] = true
+            end
+        end
+    end
+    return selected
+end
+
+function LV.Store:SetNoShowType(team, key, enabled)
+    local selected = self:NoShowTypes(team)
+    selected[key] = enabled and true or nil
+    local keys = {}
+    for value in pairs(selected) do
+        keys[#keys + 1] = value
+    end
+    team.ns = self:NormalizeNoShowTypes(#keys > 0 and table.concat(keys, ",") or "none")
 end
 
 function LV.Store:GlobalPugTeam()
@@ -990,6 +1111,9 @@ function LV.Store:DeletePlayer(guildKey, nameID)
             if type(team.ro) == "table" and team.ro[nameID] then
                 team.ro[nameID] = nil
                 removed.links = removed.links + 1
+            end
+            if type(team.rx) == "table" then
+                team.rx[nameID] = nil
             end
             if tonumber(team.rby) == nameID then
                 team.rby = nil

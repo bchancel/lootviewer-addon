@@ -68,7 +68,7 @@ function LV.Comms:AnnounceTrade(fromName, itemLink, toName)
         return
     end
 
-    SendChatMessage("LV: " .. LV.Util:ShortName(fromName) .. " traded " .. tostring(itemLink or "item") .. " to " .. LV.Util:ShortName(toName), "RAID")
+    SendChatMessage("PopLoot: " .. LV.Util:ShortName(fromName) .. " traded " .. tostring(itemLink or "item") .. " to " .. LV.Util:ShortName(toName), "RAID")
 end
 
 function LV.Comms:HandleMessage(prefix, message, channel, sender)

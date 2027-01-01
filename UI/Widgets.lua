@@ -1104,7 +1104,7 @@ function LV.Widgets:Dropdown(parent, values, getValue, setValue, width, maxVisib
     return button
 end
 
-function LV.Widgets:MultiSelectDropdown(parent, values, getSelected, setSelected, width)
+function LV.Widgets:MultiSelectDropdown(parent, values, getSelected, setSelected, width, emptyText, allText)
     values = values or {}
     local button = self:Button(parent, "", width or 180, 28, nil, "control")
     button.text:ClearAllPoints()
@@ -1139,7 +1139,13 @@ function LV.Widgets:MultiSelectDropdown(parent, values, getSelected, setSelected
                 rows[index].text:SetTextColor(unpack(checked and colors.text or colors.textMuted))
             end
         end
-        button.text:SetText(#labels > 0 and table.concat(labels, ", ") or "Select teams")
+        if #labels == 0 then
+            button.text:SetText(emptyText or "Select teams")
+        elseif allText and #labels == #values then
+            button.text:SetText(allText)
+        else
+            button.text:SetText(table.concat(labels, ", "))
+        end
     end
     button.Refresh = refresh
 
@@ -1189,16 +1195,24 @@ function LV.Widgets:SearchDropdown(parent, values, getValue, setValue, width, ma
     end
     local function refreshMatches()
         local query = LV.Util:Trim(edit:GetText()):lower()
-        local matches = {}
-        for _, item in ipairs(values) do
-            local label = tostring(item.label or "")
-            local value = tostring(item.value or "")
-            if query == "" or label:lower():find(query, 1, true) or value:lower():find(query, 1, true) then
-                matches[#matches + 1] = item
-                if #matches >= maxVisible then
-                    break
+        -- Names starting with the typed text; only if there are none, names containing it.
+        local function collect(startsWith)
+            local found = {}
+            for _, item in ipairs(values) do
+                local labelAt = tostring(item.label or ""):lower():find(query, 1, true)
+                local valueAt = tostring(item.value or ""):lower():find(query, 1, true)
+                if query == "" or labelAt == 1 or valueAt == 1 or (not startsWith and (labelAt or valueAt)) then
+                    found[#found + 1] = item
+                    if #found >= maxVisible then
+                        break
+                    end
                 end
             end
+            return found
+        end
+        local matches = collect(true)
+        if #matches == 0 then
+            matches = collect(false)
         end
 
         for index, row in ipairs(rows) do

@@ -845,6 +845,18 @@ function UI:OpenRaidTeamModal(cfg, team)
     timezone:SetPoint("TOPLEFT", 356, -84)
     LV.Widgets:SetTooltip(timezone, "Named time zones stay consistent when synced across realms and automatically follow U.S. daylight-saving time.")
 
+    local noShowLabel = LV.Widgets:Label(modal, "NOSHOW APPLIES TO")
+    noShowLabel:SetPoint("TOPLEFT", 576, -66)
+    local noShow = LV.Widgets:MultiSelectDropdown(modal, {
+        { value = "raider", label = "Raider" },
+        { value = "trial", label = "Trial" },
+        { value = "helper", label = "Helper" },
+        { value = "social", label = "Social" },
+    }, function() return LV.Store:NoShowTypes(team) end,
+        function(key, enabled) LV.Store:SetNoShowType(team, key, enabled) end, 220, "Nobody", "Everyone")
+    noShow:SetPoint("TOPLEFT", 576, -84)
+    LV.Widgets:SetTooltip(noShow, "Who shows as NoShow after missing this team's raid. Other roster types show as Not marked. Missed raids do not count for people who are not on the roster.")
+
     local optionWidth = 382
     checkCell(modal, 24, -132, optionWidth, "Exclude from Sync", team.excludeSync, function(value)
         team.excludeSync = value and true or false

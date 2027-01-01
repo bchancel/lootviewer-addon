@@ -23,7 +23,7 @@ local distributionLabels = {
 local dungeonBuckets = { "champion", "hero", "myth" }
 local dungeonTrackThresholds = {
     { value = "champion", label = "Champion" },
-    { value = "hero", label = "Heroic" },
+    { value = "hero", label = "Hero" },
     { value = "myth", label = "Bonus Rolls" },
 }
 local dungeonTrackRank = { champion = 1, hero = 2, myth = 3 }
@@ -36,7 +36,7 @@ local function itemDisplay(itemKey, itemID)
     if type(getter) == "function" then
         local result = { pcall(getter, itemKey ~= "" and itemKey or itemID) }
         if result[1] then
-            itemName, itemLink, itemQuality, itemIcon = result[2], result[3], result[4], result[10]
+            itemName, itemLink, itemQuality, itemIcon = result[2], result[3], result[4], result[11]
         end
     end
     if not itemIcon and C_Item and C_Item.GetItemIconByID and itemID > 0 then
@@ -75,11 +75,16 @@ end
 local function specName(specID)
     if type(GetSpecializationInfoByID) == "function" and tonumber(specID) then
         local result = { pcall(GetSpecializationInfoByID, tonumber(specID)) }
-        if result[1] and result[3] then
+        if result[1] and tostring(result[3] or "") ~= "" then
             return tostring(result[3])
         end
     end
-    return tonumber(specID) and ("Spec " .. tostring(specID)) or "Unknown spec"
+    return (tonumber(specID) or 0) > 0 and ("Spec " .. tostring(specID)) or nil
+end
+
+local function bonusSource(row)
+    local spec = specName(row and row.spec)
+    return spec and ("Bonus - " .. spec) or "Bonus roll"
 end
 
 function LV.UI:RaidFinalLootOwner(record, row)
@@ -173,7 +178,7 @@ function LV.UI:DungeonLootSearchText(row, runs)
     local level = tonumber(run.lvl) or 0
     local key = (run.m0 or level == 0) and "M0 Mythic 0" or ("+" .. level .. " M+ Mythic Plus")
     local source = row and row.src == "bonus"
-        and ("Bonus " .. specName(row.spec))
+        and bonusSource(row)
         or (boss ~= "" and boss or "End chest")
     local parts = {
         date("%m/%d %H:%M", tonumber(row and row.ts) or 0),
@@ -277,6 +282,10 @@ function LV.UI:CreateDungeonItemButton(parent, row, x, y, width)
     if qualityColor then
         button.text:SetTextColor(qualityColor.r, qualityColor.g, qualityColor.b, 1)
     end
+    self:UpdateItemWhenLoaded(button, width, tonumber(row and row.itemID) or LV.Util:ItemID(itemLink), function()
+        itemName, itemLink, qualityColor, itemIcon = dungeonItemDisplay(row)
+        return itemName, qualityColor, itemIcon
+    end)
     button:SetScript("OnEnter", function()
         if itemLink then
             GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
@@ -335,7 +344,7 @@ function LV.UI:ShowLootDistributionDetail(title, entries, guildKey, isDungeon)
             self:CreateDungeonItemButton(content, row, 92, y, 290)
             local run = runs[row.run] or {}
             local dungeon = LV.Store:DungeonDictionaryValue("s", run.z)
-            local source = row.src == "bonus" and ("Bonus - " .. specName(row.spec))
+            local source = row.src == "bonus" and bonusSource(row)
                 or (LV.Store:DungeonDictionaryValue("s", row.boss) ~= "" and LV.Store:DungeonDictionaryValue("s", row.boss) or ("+" .. tostring(run.lvl or 0)))
             local context = LV.Widgets:Text(content, dungeon .. "  " .. source)
             context:SetPoint("TOPLEFT", 394, y)
@@ -399,7 +408,7 @@ function LV.UI:RenderDistributionMeter(parent, rows, total, buckets, guildKey, i
     local totalWidth = 40
     local breakdownWidth = math.max(76, #buckets * 30)
     local barX = 12 + nameWidth
-    local barWidth = math.max(200, width - barX - breakdownWidth - totalWidth - 30)
+    local barWidth = math.max(200, width - barX - breakdownWidth - totalWidth - 46)
     local breakdownX = barX + barWidth + 14
     local totalX = breakdownX + breakdownWidth + 6
     local abbreviations = {}
@@ -544,10 +553,11 @@ function LV.UI:RenderDungeonRecent(parent)
         key:SetPoint("TOPLEFT", 550, y)
         key:SetWidth(34)
         local boss = LV.Store:DungeonDictionaryValue("s", row.boss)
-        local sourceText = row.src == "bonus" and ("Bonus - " .. specName(row.spec)) or (boss ~= "" and boss or "End chest")
+        local sourceText = row.src == "bonus" and bonusSource(row) or (boss ~= "" and boss or "End chest")
         local source = LV.Widgets:Text(content, sourceText)
         source:SetPoint("TOPLEFT", 594, y)
-        source:SetWidth(140)
+        source:SetPoint("TOPRIGHT", -8, y)
+        source:SetJustifyH("LEFT")
         source:SetWordWrap(false)
         source:SetTextColor(unpack(row.src == "bonus" and distributionColors.myth or LV.Widgets.colors.textSecondary))
         y = y - 28

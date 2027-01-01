@@ -75,6 +75,7 @@ us:sargeras:sanctimonious
         name = "Main",
         tz = "central",
         clock24 = false,
+        ns = "raider,trial,helper", -- who gets a NoShow; absent = "raider,trial", "none" = nobody
         excludeSync = false,
         rt = 1780000000,
         ro = {
@@ -82,6 +83,7 @@ us:sargeras:sanctimonious
           [2] = { t = "trial", p = "healer" },
           [3] = { t = "helper", p = "ranged" },
         },
+        rx = { [4] = { at = 1790000000, t = "raider" } }, -- removed from the roster; later missed raids do not count
         schedules = {
           { w = 3, h = 20, m = 0, d = 180 },
           { w = 5, h = 20, m = 0, d = 180 },

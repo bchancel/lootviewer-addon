@@ -333,7 +333,9 @@ if ($storeText -notmatch 'function LV\.Store:TeamRoster' -or
     $raidText -notmatch 'function LV\.Raid:ReconcileLinkedAttendance' -or
     $raidText -notmatch 'function LV\.Raid:LinkedPlayerWasOnTime' -or
     $raidText -notmatch 'UnitIsConnected' -or
-    $raidText -notmatch 'rosterType\s*~=\s*"helper"' -or
+    $raidText -notmatch 'if nameID and noShowTypes\[rosterType\]' -or
+    $storeText -notmatch 'function LV\.Store:NoShowTypes' -or
+    $optionsText -notmatch '"NOSHOW APPLIES TO"' -or
     $uiText -notmatch 'function LV\.UI:RenderTeamRoster' -or
     $uiText -notmatch 'rosterInviteFilterValues' -or
     $uiText -notmatch 'Invite Team' -or
@@ -628,7 +630,7 @@ if ($dataSyncText -notmatch 'function LV\.DataSync:RaidIdentity' -or
     $raidText -notmatch 'cid\s*=\s*canonicalRaidID' -or
     $uiText -notmatch 'return not LV\.Store:IsGlobalPugTeam\(raidTeamID\)' -or
     $uiText -notmatch 'lootByRaid' -or
-    $uiText -notmatch '\{\s*"MIA",\s*426' -or
+    $uiText -notmatch '\{\s*"NoShow",\s*426' -or
     $uiText -notmatch 'LV\.Widgets:RowMenuButton\(rowButton' -or
     $uiText -notmatch 'raidType:SetPoint\("RIGHT",\s*-36' -or
     $historyMeterText -notmatch 'dungeonOnlyBonusRolls' -or

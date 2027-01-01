@@ -623,7 +623,7 @@ local function decodeNameList(guildKey, value)
 
     for _, name in ipairs(split(value, ",")) do
         name = normalizedName(name)
-        if name ~= "" then
+        if name ~= "" and not LV.Util:IsPlaceholderName(name) then
             local nameID = LV.Store:NameID(guildKey, name)
             if nameID then
                 ids[#ids + 1] = nameID
@@ -990,6 +990,7 @@ function LV.DataSync:BuildExport(guildKey, selectedRaidIDs, options)
                     { "name", team.name },
                     { "tz", team.tz },
                     { "clock24", boolString(team.clock24) },
+                    { "ns", LV.Store:NormalizeNoShowTypes(team.ns) or "default" },
                     { "cr", numString(color.r) },
                     { "cg", numString(color.g) },
                     { "cb", numString(color.b) },
@@ -2075,7 +2076,7 @@ function LV.DataSync:ImportStatusList(guildKey, raid, status, value)
     for _, item in ipairs(split(value, ",")) do
         local parts = split(item, "|")
         local fullName = normalizedName(parts[1])
-        if fullName ~= "" then
+        if fullName ~= "" and not LV.Util:IsPlaceholderName(fullName) then
             local nameID = LV.Store:NameID(guildKey, fullName)
             if parts[3] and parts[3] ~= "" then
                 LV.Store:SetPlayerClass(guildKey, nameID, parts[3])
@@ -2713,6 +2714,10 @@ function LV.DataSync:ImportConfigTeam(record, fields, configState)
     team.name = LV.Util:Trim(fields.name) ~= "" and LV.Util:Trim(fields.name) or teamID
     team.tz = LV.Util:NormalizeTimezone(fields.tz)
     team.clock24 = parseBool(fields.clock24)
+    -- Older versions do not send this, so keep the local choice.
+    if LV.Util:Trim(fields.ns) ~= "" then
+        team.ns = LV.Store:NormalizeNoShowTypes(fields.ns)
+    end
     team.excludeSync = false
     team.color = LV.Store:NormalizeTeamColor({
         r = fields.cr,

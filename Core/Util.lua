@@ -74,11 +74,17 @@ function LV.Util:RealmName()
     return self:Trim(realm)
 end
 
+-- The game calls players it has not loaded yet "Unknown".
+function LV.Util:IsPlaceholderName(name)
+    name = self:ShortName(name)
+    return name == "Unknown" or (name ~= "" and (name == UNKNOWNOBJECT or name == UNKNOWN))
+end
+
 function LV.Util:UnitFullName(unit)
     local name, realm = UnitFullName(unit or "player")
     name = self:Trim(name)
     realm = self:Trim(realm)
-    if name == "" then
+    if name == "" or self:IsPlaceholderName(name) then
         return ""
     end
     if realm == "" then

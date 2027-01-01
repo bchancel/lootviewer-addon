@@ -112,13 +112,13 @@ function LV.RosterSync:ApplySyncSnapshot(guildKey, sender, snapshot)
                 record.cfg.teams[#record.cfg.teams + 1] = team
             end
             -- Replace the complete team, including removals and an empty roster.
-            local roster = LV.Store:TeamRoster(guildKey, team.id)
-            wipe(roster)
+            local noteRemovals = LV.Store:ReplaceTeamRoster(guildKey, team.id)
             for _, row in ipairs(incoming.rows) do
                 local nameID = LV.Store:NameID(guildKey, row.n)
                 LV.Store:SetTeamRosterPlayer(guildKey, team.id, nameID, row.t, row.p, row.s)
                 if row.c and row.c ~= "" then LV.Store:SetPlayerClass(guildKey, nameID, row.c) end
             end
+            noteRemovals()
             team.rt, team.rby = revision, LV.Store:NameID(guildKey, author ~= "" and author or sender)
             counts.teams = counts.teams + 1
         end
@@ -557,7 +557,7 @@ function LV.RosterSync:ApplySnapshot(sender, stage)
         or #stage.rows ~= stage.expected then
         return false
     end
-    wipe(roster)
+    local noteRemovals = LV.Store:ReplaceTeamRoster(stage.guildKey, stage.teamID)
     for _, row in ipairs(stage.rows) do
         local nameID = LV.Store:NameID(stage.guildKey, row.fullName)
         if nameID then
@@ -568,6 +568,7 @@ function LV.RosterSync:ApplySnapshot(sender, stage)
                 row.rosterType, row.primaryRole, row.secondaryRole)
         end
     end
+    noteRemovals()
     team.rt = stage.revision
     team.rby = LV.Store:NameID(stage.guildKey, normalizedSender(sender))
     self.lastRosterReceivedAt = LV.Util:Now()

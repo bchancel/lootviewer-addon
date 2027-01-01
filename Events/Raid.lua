@@ -42,7 +42,8 @@ local function unitFullName(unit)
     if not UnitExists(unit) then
         return nil
     end
-    return LV.Util:UnitFullName(unit)
+    local fullName = LV.Util:UnitFullName(unit)
+    return fullName ~= "" and fullName or nil
 end
 
 local function isGuildRaidGroup()
@@ -1145,12 +1146,14 @@ function LV.Raid:ApplyTeamRosterNoShows(guildKey, record, session)
         return 0
     end
     self:EnsureAttendanceMaps(session)
+    local team = LV.Store:GetTeamByID(record, session.team or "main")
+    local noShowTypes = LV.Store:NoShowTypes(team)
     local timestamp = tonumber(session.en) or LV.Util:Now()
     local changed = 0
     for rawNameID, assignment in pairs(roster) do
         local nameID = tonumber(rawNameID)
         local rosterType = type(assignment) == "table" and assignment.t or "raider"
-        if nameID and rosterType ~= "helper" and rosterType ~= "social"
+        if nameID and noShowTypes[rosterType]
             and not self:RosterPlayerAttended(guildKey, session, nameID) then
             session.noshow[nameID] = timestamp
             changed = changed + 1
